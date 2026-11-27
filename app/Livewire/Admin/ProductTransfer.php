@@ -271,7 +271,7 @@ class ProductTransfer extends Component
                     'quantity' => $item['quantity'],
                     'unit_cost' => $item['cost_price'],
                     'unit_price' => $item['selling_price'],
-                    'subtotal' => $item['quantity'] * $item['selling_price'],
+                    'subtotal' => $item['quantity'] * $item['cost_price'],
                     'notes' => null,
                     'created_at' => now(),
                     'updated_at' => now(),

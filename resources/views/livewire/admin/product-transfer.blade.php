@@ -1,4 +1,14 @@
 <div>
+    <style>
+        .transfer-qty-input::-webkit-outer-spin-button,
+        .transfer-qty-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .transfer-qty-input {
+            -moz-appearance: textfield;
+        }
+    </style>
     {{-- ═══════════════════════════════════════════════════ --}}
     {{-- HEADER --}}
     {{-- ═══════════════════════════════════════════════════ --}}
@@ -130,7 +140,11 @@
                                     <span class="badge {{ $result['available_stock'] > 0 ? 'bg-success' : 'bg-danger' }} rounded-pill">
                                         Stock: {{ $result['available_stock'] }}
                                     </span>
-                                    <div class="small text-muted mt-1">Rs. {{ number_format($result['selling_price'], 2) }}</div>
+                                    <div class="small mt-1">
+                                        <span class="fw-semibold text-primary">Cost: Rs. {{ number_format($result['cost_price'], 2) }}</span>
+                                        <span class="text-muted mx-1">|</span>
+                                        <span class="text-muted">Sell: Rs. {{ number_format($result['selling_price'], 2) }}</span>
+                                    </div>
                                 </div>
                             </div>
                             @endforeach
@@ -146,16 +160,17 @@
                                 <tr>
                                     <th class="small fw-semibold text-muted" style="width: 40px;">#</th>
                                     <th class="small fw-semibold text-muted">Product</th>
-                                    <th class="small fw-semibold text-muted text-center" style="width: 100px;">Stock</th>
-                                    <th class="small fw-semibold text-muted text-center" style="width: 150px;">Transfer Qty</th>
-                                    <th class="small fw-semibold text-muted text-end" style="width: 120px;">Unit Price</th>
-                                    <th class="small fw-semibold text-muted text-end" style="width: 120px;">Subtotal</th>
-                                    <th class="small fw-semibold text-muted text-center" style="width: 50px;"></th>
+                                    <th class="small fw-semibold text-muted text-center" style="width: 90px;">Stock</th>
+                                    <th class="small fw-semibold text-muted text-center" style="width: 170px;">Transfer Qty</th>
+                                    <th class="small fw-semibold text-muted text-end" style="width: 115px;">Cost Price</th>
+                                    <th class="small fw-semibold text-muted text-end" style="width: 115px;">Selling Price</th>
+                                    <th class="small fw-semibold text-muted text-end" style="width: 125px;">Cost Subtotal</th>
+                                    <th class="small fw-semibold text-muted text-center" style="width: 45px;"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($cart as $index => $item)
-                                <tr>
+                                <tr wire:key="cart-row-{{ $item['product_id'] }}">
                                     <td class="text-muted small">{{ $index + 1 }}</td>
                                     <td>
                                         <div class="fw-semibold small">{{ $item['name'] }}</div>
@@ -165,25 +180,27 @@
                                         <span class="badge bg-light text-dark border">{{ $item['available_stock'] }}</span>
                                     </td>
                                     <td class="text-center">
-                                        <div class="input-group input-group-sm mx-auto" style="max-width: 130px;">
-                                            <button wire:click="decrementQty({{ $index }})" class="btn btn-outline-secondary" type="button">
+                                        <div class="input-group input-group-sm mx-auto" style="min-width: 145px; max-width: 165px;">
+                                            <button wire:click="decrementQty({{ $index }})" class="btn btn-outline-secondary px-2" type="button">
                                                 <i class="bi bi-dash"></i>
                                             </button>
                                             <input 
                                                 type="number" 
                                                 wire:change="updateQuantity({{ $index }}, $event.target.value)" 
                                                 value="{{ $item['quantity'] }}" 
-                                                class="form-control text-center" 
+                                                class="form-control text-center fw-semibold px-1 transfer-qty-input" 
+                                                style="min-width: 55px;"
                                                 min="1" 
                                                 max="{{ $item['available_stock'] }}"
                                             >
-                                            <button wire:click="incrementQty({{ $index }})" class="btn btn-outline-secondary" type="button">
+                                            <button wire:click="incrementQty({{ $index }})" class="btn btn-outline-secondary px-2" type="button">
                                                 <i class="bi bi-plus"></i>
                                             </button>
                                         </div>
                                     </td>
-                                    <td class="text-end small">Rs. {{ number_format($item['selling_price'], 2) }}</td>
-                                    <td class="text-end small fw-semibold">Rs. {{ number_format($item['quantity'] * $item['selling_price'], 2) }}</td>
+                                    <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($item['cost_price'], 2) }}</td>
+                                    <td class="text-end small text-muted">Rs. {{ number_format($item['selling_price'], 2) }}</td>
+                                    <td class="text-end small fw-semibold">Rs. {{ number_format($item['quantity'] * $item['cost_price'], 2) }}</td>
                                     <td class="text-center">
                                         <button wire:click="removeFromCart({{ $index }})" class="btn btn-sm btn-outline-danger border-0" title="Remove">
                                             <i class="bi bi-trash3"></i>
@@ -220,12 +237,12 @@
                         <span class="fw-bold">{{ $this->cartTotalQuantity }}</span>
                     </div>
                     <div class="d-flex justify-content-between py-2 border-bottom">
-                        <span class="text-muted small">Total Cost Price</span>
-                        <span class="fw-semibold text-secondary">Rs. {{ number_format($this->cartTotalCost, 2) }}</span>
+                        <span class="text-muted small">Total Selling Value</span>
+                        <span class="fw-semibold text-secondary">Rs. {{ number_format($this->cartTotalValue, 2) }}</span>
                     </div>
                     <div class="d-flex justify-content-between py-2 mb-3">
-                        <span class="text-muted small">Total Retail Value</span>
-                        <span class="fw-bold text-success fs-5">Rs. {{ number_format($this->cartTotalValue, 2) }}</span>
+                        <span class="text-muted small">Total Cost Price</span>
+                        <span class="fw-bold text-primary fs-5">Rs. {{ number_format($this->cartTotalCost, 2) }}</span>
                     </div>
 
                     @if(!empty($selectedShopId))
@@ -290,7 +307,8 @@
                             <th class="small fw-semibold text-muted">Destination</th>
                             <th class="small fw-semibold text-muted text-center">Items</th>
                             <th class="small fw-semibold text-muted text-center">Qty</th>
-                            <th class="small fw-semibold text-muted text-end">Value</th>
+                            <th class="small fw-semibold text-muted text-end">Cost Value</th>
+                            <th class="small fw-semibold text-muted text-end">Selling Value</th>
                             <th class="small fw-semibold text-muted text-center">Synced</th>
                             <th class="small fw-semibold text-muted text-center">Status</th>
                             <th class="small fw-semibold text-muted text-center">Actions</th>
@@ -306,7 +324,8 @@
                             <td class="small fw-semibold">{{ $transfer->destination_shop_name }}</td>
                             <td class="text-center"><span class="badge bg-light text-dark border">{{ $transfer->total_items }}</span></td>
                             <td class="text-center"><span class="badge bg-info text-dark">{{ $transfer->total_quantity }}</span></td>
-                            <td class="text-end small fw-semibold">Rs. {{ number_format($transfer->total_value, 2) }}</td>
+                            <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($transfer->total_cost, 2) }}</td>
+                            <td class="text-end small text-muted">Rs. {{ number_format($transfer->total_value, 2) }}</td>
                             <td class="text-center">
                                 @if($transfer->is_synced)
                                     <span class="badge bg-success rounded-pill"><i class="bi bi-check-circle"></i> Yes</span>
@@ -343,7 +362,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="9" class="text-center py-5 text-muted">
+                            <td colspan="10" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox" style="font-size: 36px; opacity: 0.3;"></i>
                                 <p class="mt-2 mb-0">No transfers found</p>
                             </td>
@@ -527,8 +546,9 @@
                                     <th class="small fw-semibold text-muted">Product</th>
                                     <th class="small fw-semibold text-muted">Code</th>
                                     <th class="small fw-semibold text-muted text-center">Qty</th>
-                                    <th class="small fw-semibold text-muted text-end">Unit Price</th>
-                                    <th class="small fw-semibold text-muted text-end">Subtotal</th>
+                                    <th class="small fw-semibold text-muted text-end">Cost Price</th>
+                                    <th class="small fw-semibold text-muted text-end">Selling Price</th>
+                                    <th class="small fw-semibold text-muted text-end">Cost Subtotal</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -538,8 +558,9 @@
                                     <td class="small fw-semibold">{{ $tItem->product_name }}</td>
                                     <td class="small">{{ $tItem->product_code }}</td>
                                     <td class="text-center"><span class="badge bg-info text-dark">{{ $tItem->quantity }}</span></td>
-                                    <td class="text-end small">Rs. {{ number_format($tItem->unit_price, 2) }}</td>
-                                    <td class="text-end small fw-semibold">Rs. {{ number_format($tItem->subtotal, 2) }}</td>
+                                    <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($tItem->unit_cost, 2) }}</td>
+                                    <td class="text-end small text-muted">Rs. {{ number_format($tItem->unit_price, 2) }}</td>
+                                    <td class="text-end small fw-semibold">Rs. {{ number_format($tItem->quantity * $tItem->unit_cost, 2) }}</td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -548,8 +569,8 @@
                                 <tr>
                                     <td colspan="3" class="fw-bold text-end">Total</td>
                                     <td class="text-center fw-bold">{{ $viewTransfer->total_quantity }}</td>
-                                    <td></td>
-                                    <td class="text-end fw-bold text-success">Rs. {{ number_format($viewTransfer->total_value, 2) }}</td>
+                                    <td colspan="2" class="text-end small text-muted">Sell: Rs. {{ number_format($viewTransfer->total_value, 2) }}</td>
+                                    <td class="text-end fw-bold text-primary">Rs. {{ number_format($viewTransfer->total_cost, 2) }}</td>
                                 </tr>
                             </tfoot>
                             @endif
