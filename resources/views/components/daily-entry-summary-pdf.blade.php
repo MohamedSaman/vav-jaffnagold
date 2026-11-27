@@ -183,7 +183,7 @@
                 <td class="text-right">{{ number_format($data['cashSale'], 2) }}</td>
             </tr>
             <tr>
-                <td>Online / Card Sales</td>
+                <td>Card Sales</td>
                 <td class="text-right">{{ number_format($data['onlineSale'], 2) }}</td>
             </tr>
             <tr>
@@ -195,7 +195,7 @@
                 <td class="text-right">{{ number_format($data['receivedDueCash'], 2) }}</td>
             </tr>
             <tr>
-                <td>Received Dues (Online)</td>
+                <td>Received Dues (Card)</td>
                 <td class="text-right">{{ number_format($data['receivedDueOnline'], 2) }}</td>
             </tr>
             <tr>
@@ -209,7 +209,7 @@
             </tr>
             @if(($data['platingOnline'] ?? 0) > 0)
             <tr>
-                <td>Gold Plating / Services (Online)</td>
+                <td>Gold Plating / Services (Card)</td>
                 <td class="text-right">{{ number_format($data['platingOnline'] ?? 0, 2) }}</td>
             </tr>
             @endif

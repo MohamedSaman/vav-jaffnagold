@@ -973,16 +973,19 @@
                                 Bank 
                             </button>
                             <button type="button"
-                                wire:click="$set('paymentMethod','online')"
-                                class="flex-1 min-w-0 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase whitespace-nowrap transition-all border-l border-slate-200 {{ $paymentMethod === 'online' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                wire:click="$set('paymentMethod','card')"
+                                class="flex-1 min-w-0 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase whitespace-nowrap transition-all border-l border-slate-200 {{ in_array($paymentMethod, ['card', 'online']) ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
                                 <span class="inline-flex shrink-0 items-center" aria-label="Visa and Mastercard accepted">
                                     <svg class="w-9 h-5 sm:w-10 sm:h-5" viewBox="0 0 40 20" role="img" aria-hidden="true">
-                                        <text x="0" y="13" font-size="8" font-weight="900" font-style="italic" fill="{{ $paymentMethod === 'online' ? '#ffffff' : '#1a1f71' }}">VISA</text>
+                                        <text x="0" y="13" font-size="8" font-weight="900" font-style="italic" fill="{{ in_array($paymentMethod, ['card', 'online']) ? '#ffffff' : '#1a1f71' }}">VISA</text>
                                         <circle cx="28" cy="10" r="7" fill="#eb001b"/>
                                         <circle cx="34" cy="10" r="7" fill="#f79e1b" fill-opacity=".95"/>
                                     </svg>
                                 </span>
                                 <span class="leading-[1.05] text-[9px] sm:text-[10px]">Card<br>Pay</span>
+                            </button>
+                            <button type="button" wire:click="$set('paymentMethod','credit')" class="flex-1 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase transition-all border-l border-slate-200 {{ $paymentMethod === 'credit' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                <span class="material-symbols-outlined text-sm sm:text-base">event</span> Due
                             </button>
                         </div>
                         @else
@@ -998,7 +1001,7 @@
                                 <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Secondary Method</label>
                                 <select wire:model.live="splitSecondaryMethod" class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#161b97] transition-colors">
                                     <option value="bank_transfer">Bank Transfer</option>
-                                    <option value="online">Card</option>
+                                    <option value="card">Card</option>
                                 </select>
                             </div>
                         </div>
@@ -1062,13 +1065,13 @@
                     </div>
                     @endif
 
-                    {{-- Bank / Online Form --}}
-                    @if($paymentMethod === 'bank_transfer' || $paymentMethod === 'online' || $paymentMethod === 'multiple')
+                    {{-- Bank Transfer / Card Form --}}
+                    @if($paymentMethod === 'bank_transfer' || in_array($paymentMethod, ['card', 'online']) || $paymentMethod === 'multiple')
                     <div class="space-y-2.5">
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
                                 <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">
-                                    {{ ($paymentMethod === 'online' || ($paymentMethod === 'multiple' && $splitSecondaryMethod === 'online')) ? 'Card / Online Amount' : 'Bank Transfer Amount' }}
+                                    {{ (in_array($paymentMethod, ['card', 'online']) || ($paymentMethod === 'multiple' && in_array($splitSecondaryMethod, ['card', 'online']))) ? 'Card Amount' : 'Bank Transfer Amount' }}
                                 </label>
                                 @if($paymentMode === 'multiple' || $paymentMethod === 'multiple')
                                 <button type="button" @click="fillRemaining()"
@@ -1091,12 +1094,12 @@
                         </div>
                         <div>
                             <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">
-                                {{ ($paymentMethod === 'online' || ($paymentMethod === 'multiple' && $splitSecondaryMethod === 'online')) ? 'Platform (e.g. Card, Visa, Master)' : 'Bank Name' }}
+                                {{ (in_array($paymentMethod, ['card', 'online']) || ($paymentMethod === 'multiple' && in_array($splitSecondaryMethod, ['card', 'online']))) ? 'Card Type' : 'Bank Name' }}
                             </label>
                             <input type="text"
                                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-[#161b97] transition-colors"
                                 wire:model="bankTransferBankName" 
-                                placeholder="{{ ($paymentMethod === 'online' || ($paymentMethod === 'multiple' && $splitSecondaryMethod === 'online')) ? 'Card / Platform name' : 'e.g. Commercial Bank' }}">
+                                placeholder="{{ (in_array($paymentMethod, ['card', 'online']) || ($paymentMethod === 'multiple' && in_array($splitSecondaryMethod, ['card', 'online']))) ? 'e.g. Visa, Mastercard' : 'e.g. Commercial Bank' }}">
                         </div>
                         <div>
                             <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Reference / Slip No.</label>
@@ -1168,19 +1171,19 @@
 
                     <div class="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl">
                         <span class="material-symbols-outlined text-[#161b97] text-base">
-                            {{ $paymentMethod === 'cash' ? 'payments' : ($paymentMethod === 'online' ? 'phone_iphone' : ($paymentMethod === 'multiple' ? 'call_split' : 'account_balance')) }}
+                            {{ $paymentMethod === 'cash' ? 'payments' : (in_array($paymentMethod, ['card', 'online']) ? 'credit_card' : ($paymentMethod === 'multiple' ? 'call_split' : 'account_balance')) }}
                         </span>
                         <div class="flex-1">
                             <p class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Paying via</p>
                             <p class="text-xs font-black text-slate-700">
-                                {{ $paymentMethod === 'cash' ? 'Cash Payment' : ($paymentMethod === 'online' ? 'Online Transfer' : ($paymentMethod === 'multiple' ? 'Split Payment' : 'Bank Transfer')) }}
+                                {{ $paymentMethod === 'cash' ? 'Cash Payment' : (in_array($paymentMethod, ['card', 'online']) ? 'Card Payment' : ($paymentMethod === 'multiple' ? 'Split Payment' : 'Bank Transfer')) }}
                             </p>
                         </div>
                         @if($paymentMethod === 'cash' && (float) ($amountReceived ?: 0) >= (float) ($grandTotal ?? 0))
                         <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
                         @elseif($paymentMethod === 'cash' && (float) ($amountReceived ?: 0) > 0)
                           <span class="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Partial</span>
-                        @elseif(($paymentMethod === 'bank_transfer' || $paymentMethod === 'online') && (float) ($bankTransferAmount ?: 0) >= (float) ($grandTotal ?? 0))
+                        @elseif(($paymentMethod === 'bank_transfer' || in_array($paymentMethod, ['card', 'online'])) && (float) ($bankTransferAmount ?: 0) >= (float) ($grandTotal ?? 0))
                         <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
                         @elseif($paymentMethod === 'multiple' && ((float) ($amountReceived ?: 0) + (float) ($bankTransferAmount ?: 0)) >= (float) ($grandTotal ?? 0))
                         <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
@@ -1667,7 +1670,7 @@
                             <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1 block">Advance Payment Method</label>
                             <select class="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 outline-none focus:border-amber-500" wire:model="servicePaymentMethod">
                                 <option value="cash">Cash</option>
-                                <option value="online">Online Transfer</option>
+                                <option value="bank_transfer">Bank Transfer</option>
                                 <option value="card">Card Payment</option>
                             </select>
                         </div>

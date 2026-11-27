@@ -1426,7 +1426,7 @@ class StoreBilling extends Component
         if ($value === 'cash') {
             $this->cashAmount = $this->grandTotal;
             $this->amountReceived = $this->grandTotal;
-        } elseif ($value === 'bank_transfer' || $value === 'online') {
+        } elseif ($value === 'bank_transfer' || $value === 'online' || $value === 'card') {
             $this->bankTransferAmount = $this->grandTotal;
         } elseif ($value === 'cheque') {
             $this->tempChequeAmount = $this->grandTotal;
@@ -1518,7 +1518,7 @@ class StoreBilling extends Component
 
             if ($this->paymentMethod === 'cash') {
                 $this->cashAmount = $this->grandTotal;
-            } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online') {
+            } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
                 $this->bankTransferAmount = $this->grandTotal;
             } elseif ($this->paymentMethod === 'multiple') {
                 $this->cashAmount = max(0, $this->grandTotal - collect($this->cheques)->sum('amount') - floatval($this->bankTransferAmount));
@@ -2924,7 +2924,7 @@ class StoreBilling extends Component
         // Update payment amounts to reflect new grand total
         if ($this->paymentMethod === 'cash') {
             $this->cashAmount = $this->grandTotal;
-        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online') {
+        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
             $this->bankTransferAmount = $this->grandTotal;
         } elseif ($this->paymentMethod === 'multiple') {
             $this->cashAmount = max(0, $this->grandTotal - collect($this->cheques)->sum('amount') - floatval($this->bankTransferAmount));
@@ -3074,9 +3074,9 @@ class StoreBilling extends Component
             }
             // Allow overpayment in multiple payments
             // (removed check that prevented exceeding grand total)
-        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online') {
+        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
             if ($this->bankTransferAmount <= 0) {
-                $this->showToast('error', 'Please enter '.($this->paymentMethod === 'online' ? 'online' : 'bank').' transfer amount.');
+                $this->showToast('error', 'Please enter '.(in_array($this->paymentMethod, ['online', 'card']) ? 'card' : 'bank transfer').' amount.');
 
                 return;
             }
@@ -3150,9 +3150,9 @@ class StoreBilling extends Component
             }
             // Allow overpayment in multiple payments
             // (removed check that prevented exceeding grand total)
-        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online') {
+        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
             if ($this->bankTransferAmount <= 0) {
-                $this->showToast('error', 'Please enter '.($this->paymentMethod === 'online' ? 'online' : 'bank').' transfer amount.');
+                $this->showToast('error', 'Please enter '.(in_array($this->paymentMethod, ['online', 'card']) ? 'card' : 'bank transfer').' amount.');
 
                 return;
             }

@@ -81,9 +81,9 @@ class ShopStaffDueSales extends Component
         if (!$selectedSale) return;
 
         $this->validate([
-            'paymentMethod' => 'required|in:cash,online,bank_transfer',
+            'paymentMethod' => 'required|in:cash,card,online,bank_transfer',
             'paymentAmount' => 'required|numeric|min:1|max:' . floatval($selectedSale->due_amount),
-            'bankReference' => 'required_if:paymentMethod,bank_transfer,online',
+            'bankReference' => 'required_if:paymentMethod,bank_transfer,card,online',
         ]);
 
         try {
@@ -96,13 +96,13 @@ class ShopStaffDueSales extends Component
                 'customer_id' => $selectedSale->customer_id,
                 'sale_id' => $selectedSale->id,
                 'amount' => $amount,
-                'payment_method' => $this->paymentMethod,
-                'due_payment_method' => $this->paymentMethod,
+                'payment_method' => $this->paymentMethod === 'online' ? 'card' : $this->paymentMethod,
+                'due_payment_method' => $this->paymentMethod === 'online' ? 'card' : $this->paymentMethod,
                 'payment_date' => now(),
                 'is_completed' => true,
                 'status' => 'paid',
                 'payment_reference' => $this->paymentMethod === 'cash' ? 'CASH-' . now()->format('YmdHis') : $this->bankReference,
-                'bank_name' => in_array($this->paymentMethod, ['bank_transfer', 'online']) ? $this->bankName : null,
+                'bank_name' => $this->paymentMethod === 'bank_transfer' ? $this->bankName : null,
             ]);
 
             // Update Sale

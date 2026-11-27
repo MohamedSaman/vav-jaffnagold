@@ -316,7 +316,7 @@ class DailySavings extends Component
             $this->todayCardSales = (float) DB::table('payments')
                 ->join('sales', 'payments.sale_id', '=', 'sales.id')
                 ->where('sales.status', 'confirm')
-                ->where('payments.payment_method', 'online')
+                ->whereIn('payments.payment_method', ['card', 'online'])
                 ->whereDate('payments.created_at', $today)
                 ->sum('payments.amount');
 
@@ -371,7 +371,7 @@ class DailySavings extends Component
             $this->monthCardSales = (float) DB::table('payments')
                 ->join('sales', 'payments.sale_id', '=', 'sales.id')
                 ->where('sales.status', 'confirm')
-                ->where('payments.payment_method', 'online')
+                ->whereIn('payments.payment_method', ['card', 'online'])
                 ->whereBetween('payments.created_at', [$monthStart, $monthEnd])
                 ->sum('payments.amount');
 
