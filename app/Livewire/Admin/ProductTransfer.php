@@ -268,7 +268,20 @@ class ProductTransfer extends Component
             $syncLog = [];
 
             foreach ($this->cart as $item) {
-                // 1. Insert transfer item
+                // 1. Re-verify & deduct source stock inside transaction
+                $stock = ProductStock::where('product_id', $item['product_id'])->lockForUpdate()->first();
+                $currentAvailable = $stock ? $stock->available_stock : 0;
+                if ($currentAvailable < $item['quantity']) {
+                    DB::rollBack();
+                    $this->dispatch('show-toast', type: 'error', message: "Insufficient stock for {$item['name']} (Available: {$currentAvailable}).");
+                    return;
+                }
+
+                $stock->available_stock = $currentAvailable - $item['quantity'];
+                $stock->total_stock = $stock->available_stock + ($stock->damage_stock ?? 0);
+                $stock->save();
+
+                // 2. Insert transfer item
                 DB::table('product_transfer_items')->insert([
                     'product_transfer_id' => $transferId,
                     'product_id' => $item['product_id'],
@@ -283,14 +296,6 @@ class ProductTransfer extends Component
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-
-                // 2. Deduct from source stock
-                $stock = ProductStock::where('product_id', $item['product_id'])->first();
-                if ($stock) {
-                    $stock->available_stock = max(0, $stock->available_stock - $item['quantity']);
-                    $stock->total_stock = $stock->available_stock + ($stock->damage_stock ?? 0);
-                    $stock->save();
-                }
 
                 // 3. Sync to target database if configured
                 if (!empty($shop->db_database)) {
@@ -322,7 +327,8 @@ class ProductTransfer extends Component
                             $sourcePrice = ProductPrice::where('product_id', $item['product_id'])->first();
 
                             if ($sourceProduct) {
-                                // Ensure category exists in target
+                                // Ensure category exists in target and get target ID
+                                $targetCategoryId = null;
                                 if ($sourceProduct->category_id) {
                                     $sourceCategory = DB::table('category_lists')->find($sourceProduct->category_id);
                                     if ($sourceCategory) {
@@ -330,10 +336,12 @@ class ProductTransfer extends Component
                                             ->table($targetDb . '.category_lists')
                                             ->where('category_name', $sourceCategory->category_name)
                                             ->first();
-                                        if (!$targetCategory) {
-                                            DB::connection('mysql')
+                                        if ($targetCategory) {
+                                            $targetCategoryId = $targetCategory->id;
+                                        } else {
+                                            $targetCategoryId = DB::connection('mysql')
                                                 ->table($targetDb . '.category_lists')
-                                                ->insert([
+                                                ->insertGetId([
                                                     'category_name' => $sourceCategory->category_name,
                                                     'created_at' => now(),
                                                     'updated_at' => now(),
@@ -342,7 +350,8 @@ class ProductTransfer extends Component
                                     }
                                 }
 
-                                // Ensure brand exists in target
+                                // Ensure brand exists in target and get target ID
+                                $targetBrandId = null;
                                 if ($sourceProduct->brand_id) {
                                     $sourceBrand = DB::table('brand_lists')->find($sourceProduct->brand_id);
                                     if ($sourceBrand) {
@@ -350,10 +359,12 @@ class ProductTransfer extends Component
                                             ->table($targetDb . '.brand_lists')
                                             ->where('brand_name', $sourceBrand->brand_name)
                                             ->first();
-                                        if (!$targetBrand) {
-                                            DB::connection('mysql')
+                                        if ($targetBrand) {
+                                            $targetBrandId = $targetBrand->id;
+                                        } else {
+                                            $targetBrandId = DB::connection('mysql')
                                                 ->table($targetDb . '.brand_lists')
-                                                ->insert([
+                                                ->insertGetId([
                                                     'brand_name' => $sourceBrand->brand_name,
                                                     'created_at' => now(),
                                                     'updated_at' => now(),
@@ -369,8 +380,8 @@ class ProductTransfer extends Component
                                         'name' => $sourceProduct->name,
                                         'code' => $sourceProduct->code,
                                         'barcode' => $sourceProduct->barcode,
-                                        'category_id' => $sourceProduct->category_id,
-                                        'brand_id' => $sourceProduct->brand_id,
+                                        'category_id' => $targetCategoryId,
+                                        'brand_id' => $targetBrandId,
                                         'description' => $sourceProduct->description,
                                         'image' => $sourceProduct->getRawOriginal('image'),
                                         'status' => 'active',
@@ -378,13 +389,15 @@ class ProductTransfer extends Component
                                         'updated_at' => now(),
                                     ]);
 
-                                // Insert price
+                                // Insert price (including system_cost & cost_multiplier)
                                 if ($sourcePrice) {
                                     DB::connection('mysql')
                                         ->table($targetDb . '.product_prices')
                                         ->insert([
                                             'product_id' => $newProductId,
                                             'supplier_price' => $sourcePrice->supplier_price,
+                                            'system_cost' => $sourcePrice->system_cost ?? $sourcePrice->supplier_price,
+                                            'cost_multiplier' => $sourcePrice->cost_multiplier ?? 1.00,
                                             'selling_price' => $sourcePrice->selling_price,
                                             'created_at' => now(),
                                             'updated_at' => now(),
@@ -570,15 +583,23 @@ class ProductTransfer extends Component
                                 ->first();
 
                             if ($targetProduct) {
-                                DB::connection('mysql')
+                                $targetStock = DB::connection('mysql')
                                     ->table($shop->db_database . '.product_stocks')
                                     ->where('product_id', $targetProduct->id)
-                                    ->decrement('available_stock', $item->quantity);
+                                    ->first();
 
-                                DB::connection('mysql')
-                                    ->table($shop->db_database . '.product_stocks')
-                                    ->where('product_id', $targetProduct->id)
-                                    ->decrement('total_stock', $item->quantity);
+                                if ($targetStock) {
+                                    $newAvailable = max(0, $targetStock->available_stock - $item->quantity);
+                                    $newTotal = $newAvailable + ($targetStock->damage_stock ?? 0);
+                                    DB::connection('mysql')
+                                        ->table($shop->db_database . '.product_stocks')
+                                        ->where('product_id', $targetProduct->id)
+                                        ->update([
+                                            'available_stock' => $newAvailable,
+                                            'total_stock' => $newTotal,
+                                            'updated_at' => now(),
+                                        ]);
+                                }
                             }
                         } catch (\Throwable $e) {
                             Log::error('Revert sync error: ' . $e->getMessage());

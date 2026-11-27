@@ -334,7 +334,7 @@
                             <td class="small">{{ \Carbon\Carbon::parse($transfer->transfer_date)->format('d M Y') }}</td>
                             <td class="small fw-semibold">{{ $transfer->destination_shop_name }}</td>
                             <td class="text-center"><span class="badge bg-light text-dark border">{{ $transfer->total_items }}</span></td>
-                            <td class="text-center"><span class="badge bg-info text-dark">{{ $transfer->total_quantity }}</span></td>
+                            <td class="text-center"><span class="badge bg-info text-white">{{ $transfer->total_quantity }}</span></td>
                             <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($transfer->total_cost, 2) }}</td>
                             <td class="text-end small text-muted">Rs. {{ number_format($transfer->total_value, 2) }}</td>
                             <td class="text-center">
@@ -571,7 +571,7 @@
                                     <td class="small text-muted">{{ $i + 1 }}</td>
                                     <td class="small fw-semibold">{{ $tItem->product_name }}</td>
                                     <td class="small">{{ $tItem->product_code }}</td>
-                                    <td class="text-center"><span class="badge bg-info text-dark">{{ $tItem->quantity }}</span></td>
+                                    <td class="text-center"><span class="badge bg-info text-white">{{ $tItem->quantity }}</span></td>
                                     <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($tItem->unit_cost, 2) }}</td>
                                     <td class="text-end small fw-semibold text-dark">Rs. {{ number_format($tItem->system_cost ?? $tItem->unit_cost, 2) }}</td>
                                     <td class="text-end small text-muted">Rs. {{ number_format($tItem->unit_price, 2) }}</td>
