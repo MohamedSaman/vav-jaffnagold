@@ -102,6 +102,7 @@ class ProductTransfer extends Component
                 'barcode' => $p->barcode ?? '',
                 'available_stock' => $p->stock->available_stock ?? 0,
                 'cost_price' => $p->price->supplier_price ?? 0,
+                'system_cost' => ($p->price->system_cost ?? 0) > 0 ? $p->price->system_cost : ($p->price->supplier_price ?? 0),
                 'selling_price' => $p->price->selling_price ?? 0,
                 'image' => $p->image ?? null,
             ];
@@ -136,6 +137,7 @@ class ProductTransfer extends Component
             'available_stock' => $availableStock,
             'quantity' => 1,
             'cost_price' => $product->price->supplier_price ?? 0,
+            'system_cost' => ($product->price->system_cost ?? 0) > 0 ? $product->price->system_cost : ($product->price->supplier_price ?? 0),
             'selling_price' => $product->price->selling_price ?? 0,
         ];
 
@@ -193,6 +195,11 @@ class ProductTransfer extends Component
     public function getCartTotalCostProperty()
     {
         return array_sum(array_map(fn($i) => $i['quantity'] * $i['cost_price'], $this->cart));
+    }
+
+    public function getCartTotalSystemCostProperty()
+    {
+        return array_sum(array_map(fn($i) => $i['quantity'] * ($i['system_cost'] ?? $i['cost_price']), $this->cart));
     }
 
     public function getCartTotalValueProperty()
@@ -501,10 +508,20 @@ class ProductTransfer extends Component
         if (!\Schema::hasTable('product_transfers')) return;
 
         $this->viewTransferId = $transferId;
-        $this->viewTransferItems = DB::table('product_transfer_items')
+        $items = DB::table('product_transfer_items')
             ->where('product_transfer_id', $transferId)
-            ->get()
-            ->toArray();
+            ->get();
+
+        $productIds = $items->pluck('product_id')->unique()->filter()->values();
+        $systemCosts = $productIds->isNotEmpty()
+            ? ProductPrice::whereIn('product_id', $productIds)->pluck('system_cost', 'product_id')
+            : collect();
+
+        $this->viewTransferItems = $items->map(function ($item) use ($systemCosts) {
+            $sysCost = floatval($systemCosts[$item->product_id] ?? 0);
+            $item->system_cost = $sysCost > 0 ? $sysCost : floatval($item->unit_cost);
+            return $item;
+        })->toArray();
         $this->showViewModal = true;
     }
 

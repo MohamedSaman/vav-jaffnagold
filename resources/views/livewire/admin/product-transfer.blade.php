@@ -141,7 +141,9 @@
                                         Stock: {{ $result['available_stock'] }}
                                     </span>
                                     <div class="small mt-1">
-                                        <span class="fw-semibold text-primary">Cost: Rs. {{ number_format($result['cost_price'], 2) }}</span>
+                                        <span class="fw-semibold text-primary">Sup: Rs. {{ number_format($result['cost_price'], 2) }}</span>
+                                        <span class="text-muted mx-1">|</span>
+                                        <span class="fw-semibold text-dark">Sys: Rs. {{ number_format($result['system_cost'] ?? $result['cost_price'], 2) }}</span>
                                         <span class="text-muted mx-1">|</span>
                                         <span class="text-muted">Sell: Rs. {{ number_format($result['selling_price'], 2) }}</span>
                                     </div>
@@ -162,8 +164,9 @@
                                     <th class="small fw-semibold text-muted">Product</th>
                                     <th class="small fw-semibold text-muted text-center" style="width: 90px;">Stock</th>
                                     <th class="small fw-semibold text-muted text-center" style="width: 170px;">Transfer Qty</th>
-                                    <th class="small fw-semibold text-muted text-end" style="width: 115px;">Cost Price</th>
-                                    <th class="small fw-semibold text-muted text-end" style="width: 115px;">Selling Price</th>
+                                    <th class="small fw-semibold text-muted text-end" style="width: 110px;">Supplier Cost</th>
+                                    <th class="small fw-semibold text-muted text-end" style="width: 110px;">System Cost</th>
+                                    <th class="small fw-semibold text-muted text-end" style="width: 110px;">Selling Price</th>
                                     <th class="small fw-semibold text-muted text-end" style="width: 125px;">Cost Subtotal</th>
                                     <th class="small fw-semibold text-muted text-center" style="width: 45px;"></th>
                                 </tr>
@@ -199,8 +202,12 @@
                                         </div>
                                     </td>
                                     <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($item['cost_price'], 2) }}</td>
+                                    <td class="text-end small fw-semibold text-dark">Rs. {{ number_format($item['system_cost'] ?? $item['cost_price'], 2) }}</td>
                                     <td class="text-end small text-muted">Rs. {{ number_format($item['selling_price'], 2) }}</td>
-                                    <td class="text-end small fw-semibold">Rs. {{ number_format($item['quantity'] * $item['cost_price'], 2) }}</td>
+                                    <td class="text-end small fw-semibold">
+                                        Rs. {{ number_format($item['quantity'] * $item['cost_price'], 2) }}
+                                        <div class="text-muted fw-normal" style="font-size: 11px;">Sys: Rs. {{ number_format($item['quantity'] * ($item['system_cost'] ?? $item['cost_price']), 2) }}</div>
+                                    </td>
                                     <td class="text-center">
                                         <button wire:click="removeFromCart({{ $index }})" class="btn btn-sm btn-outline-danger border-0" title="Remove">
                                             <i class="bi bi-trash3"></i>
@@ -237,11 +244,15 @@
                         <span class="fw-bold">{{ $this->cartTotalQuantity }}</span>
                     </div>
                     <div class="d-flex justify-content-between py-2 border-bottom">
+                        <span class="text-muted small">Total System Cost</span>
+                        <span class="fw-semibold text-dark">Rs. {{ number_format($this->cartTotalSystemCost, 2) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom">
                         <span class="text-muted small">Total Selling Value</span>
                         <span class="fw-semibold text-secondary">Rs. {{ number_format($this->cartTotalValue, 2) }}</span>
                     </div>
                     <div class="d-flex justify-content-between py-2 mb-3">
-                        <span class="text-muted small">Total Cost Price</span>
+                        <span class="text-muted small">Total Supplier Cost</span>
                         <span class="fw-bold text-primary fs-5">Rs. {{ number_format($this->cartTotalCost, 2) }}</span>
                     </div>
 
@@ -546,21 +557,28 @@
                                     <th class="small fw-semibold text-muted">Product</th>
                                     <th class="small fw-semibold text-muted">Code</th>
                                     <th class="small fw-semibold text-muted text-center">Qty</th>
-                                    <th class="small fw-semibold text-muted text-end">Cost Price</th>
+                                    <th class="small fw-semibold text-muted text-end">Supplier Cost</th>
+                                    <th class="small fw-semibold text-muted text-end">System Cost</th>
                                     <th class="small fw-semibold text-muted text-end">Selling Price</th>
                                     <th class="small fw-semibold text-muted text-end">Cost Subtotal</th>
                                 </tr>
                             </thead>
                             <tbody>
+                                @php $modalTotalSystemCost = 0; @endphp
                                 @foreach($viewTransferItems as $i => $tItem)
+                                @php $modalTotalSystemCost += $tItem->quantity * ($tItem->system_cost ?? $tItem->unit_cost); @endphp
                                 <tr>
                                     <td class="small text-muted">{{ $i + 1 }}</td>
                                     <td class="small fw-semibold">{{ $tItem->product_name }}</td>
                                     <td class="small">{{ $tItem->product_code }}</td>
                                     <td class="text-center"><span class="badge bg-info text-dark">{{ $tItem->quantity }}</span></td>
                                     <td class="text-end small fw-semibold text-primary">Rs. {{ number_format($tItem->unit_cost, 2) }}</td>
+                                    <td class="text-end small fw-semibold text-dark">Rs. {{ number_format($tItem->system_cost ?? $tItem->unit_cost, 2) }}</td>
                                     <td class="text-end small text-muted">Rs. {{ number_format($tItem->unit_price, 2) }}</td>
-                                    <td class="text-end small fw-semibold">Rs. {{ number_format($tItem->quantity * $tItem->unit_cost, 2) }}</td>
+                                    <td class="text-end small fw-semibold">
+                                        Rs. {{ number_format($tItem->quantity * $tItem->unit_cost, 2) }}
+                                        <div class="text-muted fw-normal" style="font-size: 11px;">Sys: Rs. {{ number_format($tItem->quantity * ($tItem->system_cost ?? $tItem->unit_cost), 2) }}</div>
+                                    </td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -569,7 +587,8 @@
                                 <tr>
                                     <td colspan="3" class="fw-bold text-end">Total</td>
                                     <td class="text-center fw-bold">{{ $viewTransfer->total_quantity }}</td>
-                                    <td colspan="2" class="text-end small text-muted">Sell: Rs. {{ number_format($viewTransfer->total_value, 2) }}</td>
+                                    <td colspan="2" class="text-end small fw-semibold text-dark">Sys: Rs. {{ number_format($modalTotalSystemCost, 2) }}</td>
+                                    <td class="text-end small text-muted">Sell: Rs. {{ number_format($viewTransfer->total_value, 2) }}</td>
                                     <td class="text-end fw-bold text-primary">Rs. {{ number_format($viewTransfer->total_cost, 2) }}</td>
                                 </tr>
                             </tfoot>
