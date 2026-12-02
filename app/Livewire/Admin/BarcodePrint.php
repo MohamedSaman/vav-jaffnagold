@@ -173,24 +173,55 @@ class BarcodePrint extends Component
         $this->js("Swal.fire({icon: 'success', title: 'Done', text: 'Barcode marked as printed.', timer: 1500, showConfirmButton: false})");
     }
 
+    public function savePrintWindowAdjustments(array $adj): void
+    {
+        $allowed = [
+            'label_print_offset_y'      => [-6.0, 6.0],
+            'label_print_offset_x'      => [-15.0, 15.0],
+            'label_print_text_scale'    => [65.0, 130.0],
+            'label_print_line_gap'      => [0.2, 2.5],
+            'label_print_code_size'     => [4.0, 10.5],
+            'label_print_code_offset_x' => [-12.0, 12.0],
+            'label_print_body_width'    => [30.0, 73.7],
+        ];
+
+        foreach ($allowed as $key => [$min, $max]) {
+            if (array_key_exists($key, $adj) && is_numeric($adj[$key])) {
+                $val = max($min, min($max, (float) $adj[$key]));
+                Setting::updateOrCreate(
+                    ['key' => $key],
+                    ['value' => (string) round($val, 2), 'date' => now()]
+                );
+            }
+        }
+    }
+
     private function getLabelSettings(): array
     {
         $defaults = [
-            'label_width'           => 48,
-            'label_height'          => 12,
-            'label_padding'         => 1,
-            'label_text_width'      => 35,
-            'label_tail_width'      => 22,
-            'label_tail_height'     => 4,
-            'label_font_family'     => 'Courier New',
-            'label_font_shop'       => 6,
-            'label_font_price'      => 8,
-            'label_font_barcode'    => 5,
-            'label_qr_size'         => 11,
-            'label_barcode_type'    => 'datamatrix', // 'datamatrix' (ECC 200), 'qrcode_l', 'qrcode_m', 'code128'
-            'label_show_shop'       => true,
+            'label_width'             => 48,
+            'label_height'            => 12,
+            'label_padding'           => 1,
+            'label_text_width'        => 35,
+            'label_tail_width'        => 22,
+            'label_tail_height'       => 4,
+            'label_font_family'       => 'Courier New',
+            'label_font_shop'         => 6,
+            'label_font_price'        => 8,
+            'label_font_barcode'      => 5,
+            'label_qr_size'           => 11,
+            'label_barcode_type'      => 'datamatrix', // 'datamatrix' (ECC 200), 'qrcode_l', 'qrcode_m', 'code128'
+            'label_show_shop'         => true,
             'label_show_barcode_text' => true,
-            'label_show_qr'         => true,
+            'label_show_qr'           => true,
+            'label_print_offset_y'      => 1.5,
+            'label_print_offset_x'      => 0.0,
+            'label_print_text_scale'    => 92,
+            'label_print_line_gap'      => 0.65,
+            'label_print_code_size'     => 7.0,
+            'label_print_code_offset_x' => 0.0,
+            'label_print_body_width'    => 0,
+            'label_print_has_saved'     => false,
         ];
 
         $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr'];
@@ -200,6 +231,9 @@ class BarcodePrint extends Component
         $rows = Setting::whereIn('key', $keys)->pluck('value', 'key');
 
         foreach ($defaults as $key => $def) {
+            if ($key === 'label_print_has_saved') {
+                continue;
+            }
             if ($rows->has($key)) {
                 if (in_array($key, $boolKeys)) {
                     $defaults[$key] = (bool) $rows[$key];
@@ -210,6 +244,11 @@ class BarcodePrint extends Component
                 }
             }
         }
+
+        if ($defaults['label_print_body_width'] <= 0) {
+            $defaults['label_print_body_width'] = (float) $defaults['label_width'];
+        }
+        $defaults['label_print_has_saved'] = $rows->has('label_print_offset_y');
 
         return $defaults;
     }
