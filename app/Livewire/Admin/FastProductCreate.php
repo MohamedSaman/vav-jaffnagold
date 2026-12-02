@@ -2972,33 +2972,91 @@ class FastProductCreate extends Component
     /**
      * Get label settings from database
      */
+    public function savePrintWindowAdjustments(array $adj): void
+    {
+        $numericAllowed = [
+            'label_print_offset_y'      => [-6.0, 6.0],
+            'label_print_offset_x'      => [-15.0, 15.0],
+            'label_print_text_scale'    => [60.0, 140.0],
+            'label_print_line_gap'      => [0.2, 2.5],
+            'label_print_code_size'     => [4.0, 10.5],
+            'label_print_code_offset_x' => [-12.0, 12.0],
+            'label_print_body_width'    => [30.0, 73.7],
+            'label_print_font_weight'   => [0.6, 2.6],
+            'label_print_char_gap'      => [0.0, 1.5],
+        ];
+
+        foreach ($numericAllowed as $key => [$min, $max]) {
+            if (array_key_exists($key, $adj) && is_numeric($adj[$key])) {
+                $val = max($min, min($max, (float) $adj[$key]));
+                Setting::updateOrCreate(
+                    ['key' => $key],
+                    ['value' => (string) round($val, 2), 'date' => now()]
+                );
+            }
+        }
+
+        $allowedStyles = [
+            'zebra_monoline', 'zebra_slashed', 'verdana_clear', 'consolas_mono',
+            'arial_clean', 'tahoma_compact', 'ocr_scanner', 'zebra_dot_thin', 'zebra_dot_bold',
+        ];
+        if (!empty($adj['label_print_font_style']) && in_array($adj['label_print_font_style'], $allowedStyles, true)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_font_style'],
+                ['value' => $adj['label_print_font_style'], 'date' => now()]
+            );
+        }
+
+        if (array_key_exists('label_print_text_bold', $adj)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_text_bold'],
+                ['value' => !empty($adj['label_print_text_bold']) ? '1' : '0', 'date' => now()]
+            );
+        }
+    }
+
     public function getLabelSettings(): array
     {
         $defaults = [
-            'label_width'           => 48,
-            'label_height'          => 12,
-            'label_padding'         => 1,
-            'label_text_width'      => 35,
-            'label_tail_width'      => 22,
-            'label_tail_height'     => 4,
-            'label_font_family'     => 'Courier New',
-            'label_font_shop'       => 6,
-            'label_font_price'      => 8,
-            'label_font_barcode'    => 5,
-            'label_qr_size'         => 11,
-            'label_barcode_type'    => 'datamatrix',
-            'label_show_shop'       => true,
+            'label_width'             => 48,
+            'label_height'            => 12,
+            'label_padding'           => 1,
+            'label_text_width'        => 35,
+            'label_tail_width'        => 22,
+            'label_tail_height'       => 4,
+            'label_font_family'       => 'Courier New',
+            'label_font_shop'         => 6,
+            'label_font_price'        => 8,
+            'label_font_barcode'      => 5,
+            'label_qr_size'           => 11,
+            'label_barcode_type'      => 'datamatrix',
+            'label_show_shop'         => true,
             'label_show_barcode_text' => true,
-            'label_show_qr'         => true,
+            'label_show_qr'           => true,
+            'label_print_offset_y'      => 1.25,
+            'label_print_offset_x'      => 0.0,
+            'label_print_text_scale'    => 88,
+            'label_print_line_gap'      => 0.80,
+            'label_print_code_size'     => 7.5,
+            'label_print_code_offset_x' => 0.0,
+            'label_print_body_width'    => 0,
+            'label_print_font_style'    => 'zebra_monoline',
+            'label_print_font_weight'   => 1.15,
+            'label_print_char_gap'      => 0.22,
+            'label_print_text_bold'     => false,
+            'label_print_has_saved'     => false,
         ];
 
-        $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr'];
-        $stringKeys = ['label_font_family', 'label_barcode_type'];
+        $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr', 'label_print_text_bold'];
+        $stringKeys = ['label_font_family', 'label_barcode_type', 'label_print_font_style'];
         $keys = array_keys($defaults);
 
         $rows = Setting::whereIn('key', $keys)->pluck('value', 'key');
 
         foreach ($defaults as $key => $def) {
+            if ($key === 'label_print_has_saved') {
+                continue;
+            }
             if ($rows->has($key)) {
                 if (in_array($key, $boolKeys)) {
                     $defaults[$key] = (bool) $rows[$key];
@@ -3009,6 +3067,11 @@ class FastProductCreate extends Component
                 }
             }
         }
+
+        if ($defaults['label_print_body_width'] <= 0) {
+            $defaults['label_print_body_width'] = (float) $defaults['label_width'];
+        }
+        $defaults['label_print_has_saved'] = $rows->has('label_print_offset_y');
 
         return $defaults;
     }

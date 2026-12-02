@@ -175,17 +175,19 @@ class BarcodePrint extends Component
 
     public function savePrintWindowAdjustments(array $adj): void
     {
-        $allowed = [
+        $numericAllowed = [
             'label_print_offset_y'      => [-6.0, 6.0],
             'label_print_offset_x'      => [-15.0, 15.0],
-            'label_print_text_scale'    => [65.0, 130.0],
+            'label_print_text_scale'    => [60.0, 140.0],
             'label_print_line_gap'      => [0.2, 2.5],
             'label_print_code_size'     => [4.0, 10.5],
             'label_print_code_offset_x' => [-12.0, 12.0],
             'label_print_body_width'    => [30.0, 73.7],
+            'label_print_font_weight'   => [0.6, 2.6],
+            'label_print_char_gap'      => [0.0, 1.5],
         ];
 
-        foreach ($allowed as $key => [$min, $max]) {
+        foreach ($numericAllowed as $key => [$min, $max]) {
             if (array_key_exists($key, $adj) && is_numeric($adj[$key])) {
                 $val = max($min, min($max, (float) $adj[$key]));
                 Setting::updateOrCreate(
@@ -193,6 +195,31 @@ class BarcodePrint extends Component
                     ['value' => (string) round($val, 2), 'date' => now()]
                 );
             }
+        }
+
+        $allowedStyles = [
+            'zebra_monoline',
+            'zebra_slashed',
+            'verdana_clear',
+            'consolas_mono',
+            'arial_clean',
+            'tahoma_compact',
+            'ocr_scanner',
+            'zebra_dot_thin',
+            'zebra_dot_bold',
+        ];
+        if (!empty($adj['label_print_font_style']) && in_array($adj['label_print_font_style'], $allowedStyles, true)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_font_style'],
+                ['value' => $adj['label_print_font_style'], 'date' => now()]
+            );
+        }
+
+        if (array_key_exists('label_print_text_bold', $adj)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_text_bold'],
+                ['value' => !empty($adj['label_print_text_bold']) ? '1' : '0', 'date' => now()]
+            );
         }
     }
 
@@ -214,18 +241,22 @@ class BarcodePrint extends Component
             'label_show_shop'         => true,
             'label_show_barcode_text' => true,
             'label_show_qr'           => true,
-            'label_print_offset_y'      => 1.5,
+            'label_print_offset_y'      => 1.25,
             'label_print_offset_x'      => 0.0,
-            'label_print_text_scale'    => 92,
-            'label_print_line_gap'      => 0.65,
-            'label_print_code_size'     => 7.0,
+            'label_print_text_scale'    => 88,
+            'label_print_line_gap'      => 0.80,
+            'label_print_code_size'     => 7.5,
             'label_print_code_offset_x' => 0.0,
             'label_print_body_width'    => 0,
+            'label_print_font_style'    => 'zebra_monoline',
+            'label_print_font_weight'   => 1.15,
+            'label_print_char_gap'      => 0.22,
+            'label_print_text_bold'     => false,
             'label_print_has_saved'     => false,
         ];
 
-        $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr'];
-        $stringKeys = ['label_font_family', 'label_barcode_type'];
+        $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr', 'label_print_text_bold'];
+        $stringKeys = ['label_font_family', 'label_barcode_type', 'label_print_font_style'];
         $keys = array_keys($defaults);
 
         $rows = Setting::whereIn('key', $keys)->pluck('value', 'key');
