@@ -28,6 +28,9 @@
         fontStyle:   '{{ addslashes($labelSettings['label_print_font_style'] ?? 'zebra_monoline') }}',
         fontWeight:  {{ $labelSettings['label_print_font_weight'] ?? 1.15 }},
         charGap:     {{ $labelSettings['label_print_char_gap'] ?? 0.22 }},
+        textBold:    {{ !empty($labelSettings['label_print_text_bold']) ? 'true' : 'false' }},
+        qrStyle:     '{{ addslashes($labelSettings['label_print_qr_style'] ?? ($labelSettings['label_barcode_type'] ?? 'datamatrix')) }}',
+        qrDarkness:  {{ $labelSettings['label_print_qr_darkness'] ?? 82 }},
         hasSavedAdj: {{ !empty($labelSettings['label_print_has_saved']) ? 'true' : 'false' }}
     };
 
@@ -38,7 +41,7 @@
             if (raw) {
                 const cached = JSON.parse(raw);
                 if (cached && typeof cached === 'object' && (!merged.hasSavedAdj || cached._localUpdated)) {
-                    const numKeys = ['offsetY', 'offsetX', 'textScale', 'lineGap', 'codeSize', 'codeOffsetX', 'bodyWidth', 'fontWeight', 'charGap'];
+                    const numKeys = ['offsetY', 'offsetX', 'textScale', 'lineGap', 'codeSize', 'codeOffsetX', 'bodyWidth', 'fontWeight', 'charGap', 'qrDarkness'];
                     numKeys.forEach(function(k) {
                         if (cached[k] !== undefined && Number.isFinite(Number(cached[k]))) {
                             merged[k] = Number(cached[k]);
@@ -46,6 +49,12 @@
                     });
                     if (typeof cached.fontStyle === 'string' && cached.fontStyle) {
                         merged.fontStyle = cached.fontStyle;
+                    }
+                    if (typeof cached.qrStyle === 'string' && cached.qrStyle) {
+                        merged.qrStyle = cached.qrStyle;
+                    }
+                    if (typeof cached.textBold === 'boolean') {
+                        merged.textBold = cached.textBold;
                     }
                 }
             }
@@ -66,6 +75,9 @@
             fontStyle:   String(adj.fontStyle || 'zebra_monoline'),
             fontWeight:  Number(adj.fontWeight),
             charGap:     Number(adj.charGap),
+            textBold:    Boolean(adj.textBold),
+            qrStyle:     String(adj.qrStyle || 'datamatrix'),
+            qrDarkness:  Number(adj.qrDarkness ?? 82),
             hasSavedAdj: true
         });
         try {
@@ -87,7 +99,10 @@
                     label_print_body_width:    Number(adj.bodyWidth),
                     label_print_font_style:    String(adj.fontStyle || 'zebra_monoline'),
                     label_print_font_weight:   Number(adj.fontWeight),
-                    label_print_char_gap:      Number(adj.charGap)
+                    label_print_char_gap:      Number(adj.charGap),
+                    label_print_text_bold:     Boolean(adj.textBold),
+                    label_print_qr_style:      String(adj.qrStyle || 'datamatrix'),
+                    label_print_qr_darkness:   Number(adj.qrDarkness ?? 82)
                 });
             }
         } catch (err) {
@@ -141,6 +156,15 @@
         { id: 'ocr_scanner',    label: '7. OCR / Lucida Scanner Mono (Technical)',         kind: 'native', family: '"OCR-B", "OCR A Std", "Lucida Console", Monaco, monospace' },
         { id: 'zebra_dot_thin', label: '8. Zebra Font A Thin (1-Dot Pixel Matrix)',        kind: 'dot5x9' },
         { id: 'zebra_dot_bold', label: '9. Zebra Bold Matrix (2-Dot Heavy - Open 0)',      kind: 'dot10x16' }
+    ];
+
+    const LABEL_QR_STYLES = [
+        { id: 'datamatrix',            label: '1. Data Matrix Square (14x14 - Clear & Compact)' },
+        { id: 'datamatrixrectangular', label: '2. Data Matrix Wide (8x18 - Giant Dots · Best 15+ Continuous)' },
+        { id: 'qrcode_l',              label: '3. QR Code Bold (Level L · 21x21 · Phone + Scanner)' },
+        { id: 'qrcode_m',              label: '4. QR Code Standard (Level M · High Error Recovery)' },
+        { id: 'aztec',                 label: '5. Aztec Compact (15x15 · Large Dots · Center Target)' },
+        { id: 'code128',               label: '6. Code 128 (1D Linear Barcode)' }
     ];
 
     // Geometric single-stroke centerline vector glyphs on an 8 x 14 grid (cap y: 0.5..13.5)
@@ -386,7 +410,7 @@
     }
 
     // Unified multi-style single-line renderer returning { svg, widthDots }
-    function renderStyledTextLine(text, x0, y0, scaleY, maxWidthDots, styleDef, fontWeightVal, charGapDots) {
+    function renderStyledTextLine(text, x0, y0, scaleY, maxWidthDots, styleDef, fontWeightVal, charGapDots, isBold) {
         const clean = cleanLabelField(text);
         if (!clean) return { svg: '', widthDots: 0 };
         const len = clean.length;
@@ -398,7 +422,8 @@
             const glyphAdvance = (8 * unitScale) + charGapDots;
             const naturalW = len * (8 * unitScale) + Math.max(0, len - 1) * charGapDots;
             const compressX = naturalW > maxWidthDots ? (maxWidthDots / naturalW) : 1;
-            const sw = clampNum(fontWeightVal, 0.6, 2.6, 1.15) / unitScale;
+            const effectiveWeight = isBold ? clampNum(fontWeightVal + 0.55, 0.8, 2.7, 1.70) : clampNum(fontWeightVal, 0.6, 2.6, 1.15);
+            const sw = effectiveWeight / unitScale;
 
             let innerPaths = '';
             for (let i = 0; i < len; i++) {
@@ -423,8 +448,10 @@
         // 2) Native TrueType / system vector fonts inside SVG
         if (styleDef.kind === 'native') {
             const fontSizeDots = capH / 0.72;
-            const cssWeight = fontWeightVal <= 0.85 ? 400 : (fontWeightVal <= 1.15 ? 500 : (fontWeightVal <= 1.45 ? 600 : (fontWeightVal <= 1.85 ? 700 : 800)));
-            const extraStroke = fontWeightVal > 2.05 ? ((fontWeightVal - 2.0) * 0.6).toFixed(2) : '0';
+            const baseCssWeight = fontWeightVal <= 0.85 ? 400 : (fontWeightVal <= 1.15 ? 500 : (fontWeightVal <= 1.45 ? 600 : (fontWeightVal <= 1.85 ? 700 : 800)));
+            const cssWeight = isBold ? Math.max(700, baseCssWeight + 200 <= 900 ? baseCssWeight + 200 : 800) : baseCssWeight;
+            const boldStrokeNum = (isBold ? 0.35 : 0) + (fontWeightVal > 2.05 ? (fontWeightVal - 2.0) * 0.6 : 0);
+            const extraStroke = boldStrokeNum > 0 ? boldStrokeNum.toFixed(2) : '0';
             const rawMeasured = measureNativeTextWidth(clean, cssWeight + ' ' + fontSizeDots.toFixed(2) + 'px ' + styleDef.family);
             const naturalW = rawMeasured + Math.max(0, len - 1) * charGapDots;
             const finalW = Math.min(naturalW, maxWidthDots);
@@ -433,7 +460,7 @@
                 ? ' textLength="' + maxWidthDots.toFixed(2) + '" lengthAdjust="spacingAndGlyphs"'
                 : '';
             const strokeAttrs = Number(extraStroke) > 0
-                ? ' stroke="#000" stroke-width="' + extraStroke + '"'
+                ? ' stroke="#000" stroke-width="' + extraStroke + '" paint-order="stroke fill"'
                 : '';
             const svg = '<text x="' + x0.toFixed(2) + '" y="' + baselineY.toFixed(2) + '" fill="#000"' + strokeAttrs +
                 ' font-family="' + escapeLabelText(styleDef.family) + '" font-size="' + fontSizeDots.toFixed(2) +
@@ -465,8 +492,9 @@
             if (!d) return { svg: '', widthDots: 0 };
             const natW = totalCols * cellScaleY;
             const sx = natW <= maxWidthDots ? cellScaleY : (maxWidthDots / totalCols);
+            const boldAttr5 = isBold ? ' stroke="#000" stroke-width="0.32"' : '';
             return {
-                svg: '<g transform="translate(' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ') scale(' + sx.toFixed(4) + ' ' + cellScaleY.toFixed(4) + ')" shape-rendering="crispEdges"><path d="' + d + '" fill="#000"/></g>',
+                svg: '<g transform="translate(' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ') scale(' + sx.toFixed(4) + ' ' + cellScaleY.toFixed(4) + ')" shape-rendering="crispEdges"><path d="' + d + '" fill="#000"' + boldAttr5 + '/></g>',
                 widthDots: totalCols * sx
             };
         }
@@ -491,8 +519,9 @@
         if (!d10) return { svg: '', widthDots: 0 };
         const natW10 = totalCols10 * scaleY;
         const sx10 = natW10 <= maxWidthDots ? scaleY : (maxWidthDots / totalCols10);
+        const boldAttr10 = isBold ? ' stroke="#000" stroke-width="0.45"' : '';
         return {
-            svg: '<g transform="translate(' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ') scale(' + sx10.toFixed(4) + ' ' + scaleY.toFixed(4) + ')" shape-rendering="crispEdges"><path d="' + d10 + '" fill="#000"/></g>',
+            svg: '<g transform="translate(' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ') scale(' + sx10.toFixed(4) + ' ' + scaleY.toFixed(4) + ')" shape-rendering="crispEdges"><path d="' + d10 + '" fill="#000"' + boldAttr10 + '/></g>',
             widthDots: totalCols10 * sx10
         };
     }
@@ -503,16 +532,61 @@
         return x || 1;
     }
 
+    function findQrStyleDef(styleId) {
+        for (let i = 0; i < LABEL_QR_STYLES.length; i++) {
+            if (LABEL_QR_STYLES[i].id === styleId) return LABEL_QR_STYLES[i];
+        }
+        return LABEL_QR_STYLES[0];
+    }
+
+    // GS1 Edge-Aware Bar-Width Reduction (BWR): pulls white-facing edges of black modules inward
+    // while keeping adjacent black modules 100% fused, preventing thermal dot gain from closing white cells
+    function buildBwrBarcodePath(grid, trim, isLinear) {
+        if (!trim || trim <= 0.001) {
+            return booleanGridToPath(grid, 0, 0, 1, 1);
+        }
+        const numRows = grid.length;
+        if (!numRows) return '';
+        const numCols = grid[0].length;
+        let d = '';
+        for (let r = 0; r < numRows; r++) {
+            const row = grid[r];
+            for (let c = 0; c < numCols; c++) {
+                if (!row[c]) continue;
+                const tTop    = isLinear ? 0 : ((r === 0 || !grid[r - 1][c]) ? trim : 0);
+                const tBottom = isLinear ? 0 : ((r === numRows - 1 || !grid[r + 1][c]) ? trim : 0);
+                const tLeft   = (c === 0 || !row[c - 1]) ? trim : 0;
+                const tRight  = (c === numCols - 1 || !row[c + 1]) ? trim : 0;
+
+                const x = c + tLeft;
+                const y = r + tTop;
+                const w = Math.max(0.25, 1 - tLeft - tRight);
+                const h = Math.max(0.25, 1 - tTop - tBottom);
+                d += 'M' + x.toFixed(3) + ' ' + y.toFixed(3) + 'h' + w.toFixed(3) + 'v' + h.toFixed(3) + 'h-' + w.toFixed(3) + 'Z';
+            }
+        }
+        return d;
+    }
+
     function extractBarcodeMatrix(barcodeText, barcodeType) {
         if (typeof bwipjs === 'undefined' || !barcodeText) return null;
         const canvas = document.createElement('canvas');
         const isQrLow = barcodeType === 'qrcode_l';
         const isQrMedium = barcodeType === 'qrcode_m';
         const isLinear = barcodeType === 'code128';
-        const bcid = (isQrLow || isQrMedium) ? 'qrcode' : (isLinear ? 'code128' : 'datamatrix');
+        const isRectDm = barcodeType === 'datamatrixrectangular';
+        const isAztec = barcodeType === 'aztec';
+
+        let bcid = 'datamatrix';
+        if (isQrLow || isQrMedium) bcid = 'qrcode';
+        else if (isLinear) bcid = 'code128';
+        else if (isRectDm) bcid = 'datamatrixrectangular';
+        else if (isAztec) bcid = 'azteccode';
+
         const opts = { bcid: bcid, text: barcodeText, scale: 1, padding: 0 };
         if (isQrLow) opts.eclevel = 'L';
         if (isQrMedium) opts.eclevel = 'M';
+        if (isAztec) opts.compact = true;
         if (isLinear) {
             opts.height = 8;
             opts.includetext = false;
@@ -521,8 +595,17 @@
         try {
             bwipjs.toCanvas(canvas, opts);
         } catch (e) {
-            console.error('Barcode matrix extraction error:', e);
-            return null;
+            if (isRectDm) {
+                try {
+                    bwipjs.toCanvas(canvas, { bcid: 'datamatrix', text: barcodeText, scale: 1, padding: 0 });
+                } catch (e2) {
+                    console.error('Barcode matrix extraction error:', e2);
+                    return null;
+                }
+            } else {
+                console.error('Barcode matrix extraction error:', e);
+                return null;
+            }
         }
 
         const w = canvas.width;
@@ -570,6 +653,8 @@
         return { cols: cols, rows: rows, grid: grid, isLinear: isLinear };
     }
 
+    window.__extractZebraBarcodeMatrix = extractBarcodeMatrix;
+
     function renderLabelWithAdjustments(item, baseSettings, adj, includeGuides) {
         const cleanBarcode = item.cleanBarcode ?? cleanLabelField(item.barcode);
         const cleanPrice = item.cleanPrice ?? cleanLabelField(item.price || '0.00').replace(/^Rs\.?\s*/i, '');
@@ -581,6 +666,7 @@
         const styleDef = findFontStyleDef(adj.fontStyle);
         const fontWeightVal = clampNum(adj.fontWeight, 0.6, 2.6, 1.15);
         const charGapDots = clampNum(adj.charGap, 0.0, 1.5, 0.22) * DOTS_PER_MM;
+        const isBold = Boolean(adj.textBold);
 
         const totalMM = LABEL_WIDTH_IN * 25.4; // 73.71 mm
         const bodyMM = clampNum(adj.bodyWidth, 30, totalMM, 48);
@@ -621,7 +707,7 @@
         let maxRenderedTextW = 0;
         lines.forEach(function(lineText, idx) {
             const lineY = startY + idx * (scaledCapH + lineGapDots);
-            const res = renderStyledTextLine(lineText, textX0, lineY, scaleY, maxTextDots, styleDef, fontWeightVal, charGapDots);
+            const res = renderStyledTextLine(lineText, textX0, lineY, scaleY, maxTextDots, styleDef, fontWeightVal, charGapDots, isBold);
             dataSvg += res.svg;
             if (res.widthDots > maxRenderedTextW) maxRenderedTextW = res.widthDots;
         });
@@ -637,26 +723,26 @@
             if (matrix) {
                 const sizeReserveDots = cleanSize ? Math.min(58, (cleanSize.length * 11 + 10) * scaleY) : 0;
                 const maxCodeWidthDots = Math.max(28, usableRightDots - sizeReserveDots);
+                const qrDarkPct = clampNum(adj.qrDarkness, 55, 100, 82);
+                const bwrTrim = ((100 - qrDarkPct) / 100) * 0.45;
 
                 if (matrix.isLinear) {
                     renderedCodeHDots = Math.min(64, targetCodeDots * 0.85);
                     renderedCodeWDots = Math.min(maxCodeWidthDots, Math.max(matrix.cols * 0.8, targetCodeDots * 1.8));
                     const modW = renderedCodeWDots / matrix.cols;
                     const barY = centerYDots - (renderedCodeHDots / 2);
-                    const rawPath = booleanGridToPath(matrix.grid, 0, 0, 1, 1);
+                    const rawPath = buildBwrBarcodePath(matrix.grid, bwrTrim, true);
                     buildCodeAtX = function(codeX) {
                         return rawPath
                             ? '<g transform="translate(' + codeX.toFixed(2) + ' ' + barY.toFixed(2) + ') scale(' + modW.toFixed(4) + ' ' + renderedCodeHDots.toFixed(4) + ')" shape-rendering="crispEdges"><path d="' + rawPath + '" fill="#000"/></g>'
                             : '';
                     };
                 } else {
-                    const availBox = Math.min(targetCodeDots, maxCodeWidthDots);
-                    const maxDim = Math.max(matrix.cols, matrix.rows);
-                    const modSize = availBox / maxDim;
+                    const modSize = Math.min(targetCodeDots / matrix.rows, maxCodeWidthDots / matrix.cols);
                     renderedCodeWDots = matrix.cols * modSize;
                     renderedCodeHDots = matrix.rows * modSize;
                     const codeY = centerYDots - (renderedCodeHDots / 2);
-                    const rawPath = booleanGridToPath(matrix.grid, 0, 0, 1, 1);
+                    const rawPath = buildBwrBarcodePath(matrix.grid, bwrTrim, false);
                     buildCodeAtX = function(codeX) {
                         return rawPath
                             ? '<g transform="translate(' + codeX.toFixed(2) + ' ' + codeY.toFixed(2) + ') scale(' + modSize.toFixed(4) + ' ' + modSize.toFixed(4) + ')" shape-rendering="crispEdges"><path d="' + rawPath + '" fill="#000"/></g>'
@@ -669,10 +755,10 @@
                 const gapBetween = 9;
                 const maxSizeDots = Math.max(22, usableRightDots - renderedCodeWDots - gapBetween);
                 const sizeY = centerYDots - (scaledCapH / 2);
-                const szProbe = renderStyledTextLine(cleanSize, 0, sizeY, scaleY, maxSizeDots, styleDef, fontWeightVal, charGapDots);
+                const szProbe = renderStyledTextLine(cleanSize, 0, sizeY, scaleY, maxSizeDots, styleDef, fontWeightVal, charGapDots, isBold);
                 const groupW = szProbe.widthDots + gapBetween + renderedCodeWDots;
                 const groupX = rxMin + Math.max(0, (usableRightDots - groupW) / 2);
-                const szFinal = renderStyledTextLine(cleanSize, groupX, sizeY, scaleY, maxSizeDots, styleDef, fontWeightVal, charGapDots);
+                const szFinal = renderStyledTextLine(cleanSize, groupX, sizeY, scaleY, maxSizeDots, styleDef, fontWeightVal, charGapDots, isBold);
                 dataSvg += szFinal.svg;
                 dataSvg += buildCodeAtX(groupX + szFinal.widthDots + gapBetween);
             } else if (buildCodeAtX) {
@@ -680,9 +766,9 @@
                 dataSvg += buildCodeAtX(codeX);
             } else if (cleanSize) {
                 const sizeY = centerYDots - (scaledCapH / 2);
-                const szProbe = renderStyledTextLine(cleanSize, 0, sizeY, scaleY, usableRightDots, styleDef, fontWeightVal, charGapDots);
+                const szProbe = renderStyledTextLine(cleanSize, 0, sizeY, scaleY, usableRightDots, styleDef, fontWeightVal, charGapDots, isBold);
                 const sizeX = rxMin + Math.max(0, (usableRightDots - szProbe.widthDots) / 2);
-                dataSvg += renderStyledTextLine(cleanSize, sizeX, sizeY, scaleY, usableRightDots, styleDef, fontWeightVal, charGapDots).svg;
+                dataSvg += renderStyledTextLine(cleanSize, sizeX, sizeY, scaleY, usableRightDots, styleDef, fontWeightVal, charGapDots, isBold).svg;
             }
         }
 
@@ -836,11 +922,38 @@
                 }
                 .adj-font-grid {
                     display: grid;
-                    grid-template-columns: 1.5fr 1fr 1fr;
+                    grid-template-columns: 1.5fr auto 1fr 1fr;
                     gap: 10px;
                     align-items: end;
                 }
-                @media (max-width: 680px) { .adj-font-grid { grid-template-columns: 1fr; } }
+                @media (max-width: 720px) { .adj-font-grid { grid-template-columns: 1fr; } }
+                .adj-bold-check {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    height: 30px;
+                    padding: 0 11px;
+                    border: 1px solid #94a3b8;
+                    border-radius: 6px;
+                    background: #fff;
+                    cursor: pointer;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    color: #0f172a;
+                    user-select: none;
+                    white-space: nowrap;
+                }
+                .adj-bold-check:has(input:checked) {
+                    border-color: #0284c7;
+                    background: #e0f2fe;
+                    color: #0369a1;
+                }
+                .adj-bold-check input {
+                    width: 15px;
+                    height: 15px;
+                    accent-color: #0284c7;
+                    cursor: pointer;
+                }
                 .adj-select {
                     width: 100%;
                     height: 30px;
@@ -907,6 +1020,36 @@
                     font-weight: 600;
                     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
                 }
+                .adj-qr-card {
+                    margin-top: 8px;
+                    border: 1px solid #bbf7d0;
+                    background: #f0fdf4;
+                    border-radius: 8px;
+                    padding: 9px 12px;
+                }
+                .adj-qr-grid {
+                    display: grid;
+                    grid-template-columns: 1.6fr 1fr;
+                    gap: 10px;
+                    align-items: end;
+                }
+                @media (max-width: 680px) { .adj-qr-grid { grid-template-columns: 1fr; } }
+                .adj-batch-bar {
+                    margin: 0 16px 10px 16px;
+                    padding: 9px 12px;
+                    border-radius: 8px;
+                    border: 1px solid #fde68a;
+                    background: #fffbeb;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    flex-wrap: wrap;
+                    gap: 8px;
+                    font-size: 12px;
+                    color: #92400e;
+                }
+                .btn-adj-batch { background: #d97706; color: #fff; padding: 6px 12px; }
+                .btn-adj-batch:hover { background: #b45309; }
                 .adj-footer {
                     display: flex;
                     justify-content: space-between;
@@ -978,15 +1121,17 @@
 
     function openLabelPrintWindow(items, settings) {
         if (!Array.isArray(items) || items.length === 0) return;
-        const printWindow = window.open('', '_blank', 'width=820,height=660');
+        const printWindow = window.open('', '_blank', 'width=840,height=730');
         if (!printWindow) return;
+
+        const initialQrStyle = findQrStyleDef(settings.qrStyle || settings.barcodeType).id;
 
         const preparedItems = items.map(function(item) {
             const cleanBarcode = cleanLabelField(item.barcode);
             const cleanPrice = cleanLabelField(item.price || '0.00').replace(/^Rs\.?\s*/i, '');
             const cleanSize = cleanLabelField(item.size).replace(/^(sz:?|size:?)\s*/i, '');
             const matrix = (settings.showQR && cleanBarcode)
-                ? extractBarcodeMatrix(cleanBarcode, settings.barcodeType)
+                ? extractBarcodeMatrix(cleanBarcode, initialQrStyle)
                 : null;
             return { cleanBarcode: cleanBarcode, cleanPrice: cleanPrice, cleanSize: cleanSize, matrix: matrix };
         });
@@ -1001,13 +1146,20 @@
             bodyWidth:   clampNum(settings.bodyWidth ?? settings.width, 30, 73.7, 54.5),
             fontStyle:   findFontStyleDef(settings.fontStyle).id,
             fontWeight:  clampNum(settings.fontWeight, 0.6, 2.6, 1.15),
-            charGap:     clampNum(settings.charGap, 0.0, 1.5, 0.22)
+            charGap:     clampNum(settings.charGap, 0.0, 1.5, 0.22),
+            textBold:    Boolean(settings.textBold),
+            qrStyle:     initialQrStyle,
+            qrDarkness:  clampNum(settings.qrDarkness, 55, 100, 82)
         };
 
         const safeJson = function(obj) { return JSON.stringify(obj).replace(/</g, '\\u003c'); };
 
         const fontOptionsHtml = LABEL_FONT_STYLES.map(function(f) {
             return '<option value="' + escapeLabelText(f.id) + '">' + escapeLabelText(f.label) + '</option>';
+        }).join('');
+
+        const qrOptionsHtml = LABEL_QR_STYLES.map(function(q) {
+            return '<option value="' + escapeLabelText(q.id) + '">' + escapeLabelText(q.label) + '</option>';
         }).join('');
 
         const popupScript = `
@@ -1018,8 +1170,10 @@
             const LABEL_VIEWBOX_H = ${LABEL_VIEWBOX_H};
             const DOTS_PER_MM = ${DOTS_PER_MM};
             const BASE_CAP_DOTS = ${BASE_CAP_DOTS};
+            const SAFE_BATCH_SIZE = 10;
             const STORAGE_KEY = ${safeJson(LABEL_ADJ_STORAGE_KEY)};
             const LABEL_FONT_STYLES = ${safeJson(LABEL_FONT_STYLES)};
+            const LABEL_QR_STYLES = ${safeJson(LABEL_QR_STYLES)};
             const MONOLINE_PATHS = ${safeJson(MONOLINE_PATHS)};
             const DOT_5X9 = ${safeJson(DOT_5X9)};
             const DOT_10X16 = ${safeJson(DOT_10X16)};
@@ -1028,27 +1182,58 @@
             const DEFAULT_ADJ = {
                 offsetY: 1.25, offsetX: 0.0, textScale: 88, lineGap: 0.80,
                 codeSize: 7.5, codeOffsetX: 0.0, bodyWidth: 54.5,
-                fontStyle: 'zebra_monoline', fontWeight: 1.15, charGap: 0.22
+                fontStyle: 'zebra_monoline', fontWeight: 1.15, charGap: 0.22, textBold: false,
+                qrStyle: 'datamatrix', qrDarkness: 82
             };
             let adj = ${safeJson(initialAdj)};
             let previewIdx = 0;
+            let batchIdx = 0;
             let _textMeasureCtx = null;
+            const _matrixCache = {};
+            _matrixCache[adj.qrStyle] = ITEMS.map(function(it) { return it.matrix; });
 
             ${cleanLabelField.toString()}
             ${escapeLabelText.toString()}
             ${clampNum.toString()}
             ${booleanGridToPath.toString()}
+            ${buildBwrBarcodePath.toString()}
             ${decodeHexBitmap.toString()}
             ${measureNativeTextWidth.toString()}
             ${findFontStyleDef.toString()}
+            ${findQrStyleDef.toString()}
             ${renderStyledTextLine.toString()}
             function extractBarcodeMatrix() { return null; }
             ${renderLabelWithAdjustments.toString()}
 
+            function applyQrStyleMatrices(styleId) {
+                if (!_matrixCache[styleId]) {
+                    const extractor = window.opener && typeof window.opener.__extractZebraBarcodeMatrix === 'function'
+                        ? window.opener.__extractZebraBarcodeMatrix
+                        : null;
+                    if (extractor) {
+                        _matrixCache[styleId] = ITEMS.map(function(it) {
+                            return (BASE_SETTINGS.showQR && it.cleanBarcode) ? extractor(it.cleanBarcode, styleId) : null;
+                        });
+                    }
+                }
+                if (_matrixCache[styleId]) {
+                    ITEMS.forEach(function(it, idx) { it.matrix = _matrixCache[styleId][idx]; });
+                }
+            }
+
+            function buildPrintSlice(sliceItems) {
+                document.getElementById('print-mount').innerHTML = sliceItems.map(function(it) {
+                    return '<div class="label-wrapper">' + renderLabelWithAdjustments(it, BASE_SETTINGS, adj, false).svg + '</div>';
+                }).join('');
+            }
+
             function syncInputsFromAdj() {
                 document.getElementById('sel-fontStyle').value = adj.fontStyle;
+                document.getElementById('chk-textBold').checked = Boolean(adj.textBold);
                 document.getElementById('inp-fontWeight').value = Number(adj.fontWeight).toFixed(2);
                 document.getElementById('inp-charGap').value = Number(adj.charGap).toFixed(2);
+                document.getElementById('sel-qrStyle').value = adj.qrStyle;
+                document.getElementById('inp-qrDarkness').value = Math.round(Number(adj.qrDarkness));
                 document.getElementById('inp-offsetY').value = Number(adj.offsetY).toFixed(2);
                 document.getElementById('inp-offsetX').value = Number(adj.offsetX).toFixed(2);
                 document.getElementById('inp-codeOffsetX').value = Number(adj.codeOffsetX).toFixed(2);
@@ -1056,6 +1241,19 @@
                 document.getElementById('inp-lineGap').value = Number(adj.lineGap).toFixed(2);
                 document.getElementById('inp-codeSize').value = Number(adj.codeSize).toFixed(2);
                 document.getElementById('inp-bodyWidth').value = Number(adj.bodyWidth).toFixed(1);
+            }
+
+            function updateBatchUi() {
+                const batchBar = document.getElementById('batch-bar');
+                if (!batchBar) return;
+                const totalBatches = Math.ceil(ITEMS.length / SAFE_BATCH_SIZE);
+                batchIdx = Math.max(0, Math.min(totalBatches - 1, batchIdx));
+                const from = batchIdx * SAFE_BATCH_SIZE + 1;
+                const to = Math.min(ITEMS.length, (batchIdx + 1) * SAFE_BATCH_SIZE);
+                const lbl = document.getElementById('batch-label');
+                const btn = document.getElementById('btn-print-batch');
+                if (lbl) lbl.textContent = 'Safe Cool Batch ' + (batchIdx + 1) + '/' + totalBatches + ' (Labels ' + from + '-' + to + ' of ' + ITEMS.length + ')';
+                if (btn) btn.textContent = 'Print Batch ' + (batchIdx + 1) + ' (' + from + '-' + to + ')';
             }
 
             function refreshAll() {
@@ -1069,16 +1267,15 @@
                 document.getElementById('metrics-bar').innerHTML =
                     '<span class="adj-metric-pill">Media: 2.902" x 0.5" (73.7 x 12.7 mm)</span>' +
                     '<span class="adj-metric-pill">Body: ' + m.bodyMM.toFixed(1) + ' mm (Text ' + m.textFlapMM.toFixed(1) + ' + Code ' + m.rightFlapMM.toFixed(1) + ' mm)</span>' +
-                    '<span class="adj-metric-pill">Text Data: ' + m.textWidthMM.toFixed(1) + ' x ' + m.textHeightMM.toFixed(1) + ' mm (' + Math.round(adj.textScale) + '%)</span>' +
-                    '<span class="adj-metric-pill">Code Data: ' + m.codeWidthMM.toFixed(1) + ' x ' + m.codeHeightMM.toFixed(1) + ' mm (' + m.matrixDims + ')</span>' +
+                    '<span class="adj-metric-pill">Text Data: ' + m.textWidthMM.toFixed(1) + ' x ' + m.textHeightMM.toFixed(1) + ' mm (' + Math.round(adj.textScale) + '%' + (adj.textBold ? ' · Bold' : '') + ')</span>' +
+                    '<span class="adj-metric-pill">Code Data: ' + m.codeWidthMM.toFixed(1) + ' x ' + m.codeHeightMM.toFixed(1) + ' mm (' + m.matrixDims + ' · ' + Math.round(adj.qrDarkness) + '% ink)</span>' +
                     '<span class="adj-metric-pill">Margin Y: ' + signY + ' mm | X: ' + signX + ' mm</span>';
 
                 const idxEl = document.getElementById('preview-counter');
                 if (idxEl) idxEl.textContent = 'Label ' + (previewIdx + 1) + ' of ' + ITEMS.length + (prevItem.cleanBarcode ? ' (' + prevItem.cleanBarcode + ')' : '');
 
-                document.getElementById('print-mount').innerHTML = ITEMS.map(function(it) {
-                    return '<div class="label-wrapper">' + renderLabelWithAdjustments(it, BASE_SETTINGS, adj, false).svg + '</div>';
-                }).join('');
+                buildPrintSlice(ITEMS);
+                updateBatchUi();
             }
 
             function markDirty() {
@@ -1089,6 +1286,19 @@
 
             window.onFontStyleChange = function(val) {
                 adj.fontStyle = findFontStyleDef(val).id;
+                markDirty();
+                refreshAll();
+            };
+
+            window.onQrStyleChange = function(val) {
+                adj.qrStyle = findQrStyleDef(val).id;
+                applyQrStyleMatrices(adj.qrStyle);
+                markDirty();
+                refreshAll();
+            };
+
+            window.onTextBoldChange = function(checked) {
+                adj.textBold = Boolean(checked);
                 markDirty();
                 refreshAll();
             };
@@ -1114,6 +1324,13 @@
                 refreshAll();
             };
 
+            window.stepBatch = function(dir) {
+                const totalBatches = Math.ceil(ITEMS.length / SAFE_BATCH_SIZE);
+                batchIdx = (batchIdx + dir + totalBatches) % totalBatches;
+                previewIdx = batchIdx * SAFE_BATCH_SIZE;
+                refreshAll();
+            };
+
             window.persistAdjustments = function() {
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, adj, { _localUpdated: true })));
@@ -1128,6 +1345,7 @@
 
             window.resetAdjustments = function() {
                 adj = Object.assign({}, DEFAULT_ADJ);
+                applyQrStyleMatrices(adj.qrStyle);
                 syncInputsFromAdj();
                 markDirty();
                 refreshAll();
@@ -1135,6 +1353,27 @@
 
             window.saveAndPrint = function() {
                 window.persistAdjustments();
+                buildPrintSlice(ITEMS);
+                requestAnimationFrame(function() {
+                    window.focus();
+                    window.print();
+                });
+            };
+
+            window.saveAndPrintBatch = function() {
+                window.persistAdjustments();
+                const start = batchIdx * SAFE_BATCH_SIZE;
+                const end = Math.min(ITEMS.length, start + SAFE_BATCH_SIZE);
+                buildPrintSlice(ITEMS.slice(start, end));
+                const totalBatches = Math.ceil(ITEMS.length / SAFE_BATCH_SIZE);
+                const onAfter = function() {
+                    if (batchIdx + 1 < totalBatches) {
+                        batchIdx++;
+                        previewIdx = batchIdx * SAFE_BATCH_SIZE;
+                    }
+                    refreshAll();
+                };
+                window.addEventListener('afterprint', onAfter, { once: true });
                 requestAnimationFrame(function() {
                     window.focus();
                     window.print();
@@ -1159,13 +1398,24 @@
             ? `<div class="adj-stepper"><button type="button" class="adj-btn-step" onclick="stepPreview(-1)">&lsaquo;</button><button type="button" class="adj-btn-step" onclick="stepPreview(1)">&rsaquo;</button></div>`
             : '';
 
+        const batchBarHtml = preparedItems.length > 10
+            ? `<div id="batch-bar" class="adj-batch-bar">` +
+                  `<div><strong>Anti-Overheat Mode (15+ Labels):</strong> <span id="batch-label"></span></div>` +
+                  `<div class="adj-stepper">` +
+                      `<button type="button" class="adj-btn-step" onclick="stepBatch(-1)">&lsaquo;</button>` +
+                      `<button id="btn-print-batch" type="button" class="btn-adj btn-adj-batch" onclick="saveAndPrintBatch()">Print Batch 1 (1-10)</button>` +
+                      `<button type="button" class="adj-btn-step" onclick="stepBatch(1)">&rsaquo;</button>` +
+                  `</div>` +
+              `</div>`
+            : '';
+
         printWindow.document.open();
         printWindow.document.write(
             `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Zebra Label Print &amp; Font Setup</title>` +
             `<style>${buildLabelCSS()}</style></head><body>` +
             `<div class="adj-shell no-print">` +
                 `<div class="adj-header">` +
-                    `<div><h1>Zebra ZD230 Print Preview, Font &amp; Margin Setup</h1></div>` +
+                    `<div><h1>Zebra ZD230 Print Preview, Font, QR &amp; Margin Setup</h1></div>` +
                     `<div style="display:flex;gap:6px;align-items:center;">` +
                         `<span class="adj-badge">203 DPI &middot; ${ preparedItems.length } Label${ preparedItems.length > 1 ? 's' : '' }</span>` +
                         `<span id="save-status" class="adj-badge saved">Ready</span>` +
@@ -1187,6 +1437,13 @@
                                 `<label class="adj-sub" style="margin-bottom:3px;">Select Font Style (test &amp; compare clarity)</label>` +
                                 `<select id="sel-fontStyle" class="adj-select" onchange="onFontStyleChange(this.value)">${fontOptionsHtml}</select>` +
                             `</div>` +
+                            `<div>` +
+                                `<span class="adj-sub" style="margin-bottom:3px;">Bold Option</span>` +
+                                `<label class="adj-bold-check" for="chk-textBold">` +
+                                    `<input type="checkbox" id="chk-textBold" onchange="onTextBoldChange(this.checked)">` +
+                                    `<span>Text Bold</span>` +
+                                `</label>` +
+                            `</div>` +
                             `<div class="adj-row" style="border:none;padding:0;">` +
                                 `<div class="adj-lbl">Thickness<span class="adj-sub">Thin &ndash; Bold</span></div>` +
                                 `<div class="adj-stepper">` +
@@ -1201,6 +1458,23 @@
                                     `<button type="button" class="adj-btn-step" onclick="stepField('charGap', -0.05, 0.0, 1.5)">&minus;</button>` +
                                     `<input id="inp-charGap" type="number" step="0.05" class="adj-input" oninput="onInputField('charGap', this.value, 0.0, 1.5)">` +
                                     `<button type="button" class="adj-btn-step" onclick="stepField('charGap', 0.05, 0.0, 1.5)">+</button>` +
+                                `</div>` +
+                            `</div>` +
+                        `</div>` +
+                    `</div>` +
+                    `<div class="adj-qr-card">` +
+                        `<div class="adj-card-title" style="color:#15803d;margin-bottom:6px;">QR / Barcode Style &amp; Darkness (Continuous Print Clarity)</div>` +
+                        `<div class="adj-qr-grid">` +
+                            `<div>` +
+                                `<label class="adj-sub" style="margin-bottom:3px;">QR / Barcode Style (Data Matrix Wide = largest dots for 15+ continuous print)</label>` +
+                                `<select id="sel-qrStyle" class="adj-select" onchange="onQrStyleChange(this.value)">${qrOptionsHtml}</select>` +
+                            `</div>` +
+                            `<div class="adj-row" style="border:none;padding:0;">` +
+                                `<div class="adj-lbl">QR Darkness (%)<span class="adj-sub">Lower = lighter &amp; wider white gaps (55%&ndash;100%)</span></div>` +
+                                `<div class="adj-stepper">` +
+                                    `<button type="button" class="adj-btn-step" onclick="stepField('qrDarkness', -5, 55, 100)">&minus;</button>` +
+                                    `<input id="inp-qrDarkness" type="number" step="1" class="adj-input" oninput="onInputField('qrDarkness', this.value, 55, 100)">` +
+                                    `<button type="button" class="adj-btn-step" onclick="stepField('qrDarkness', 5, 55, 100)">+</button>` +
                                 `</div>` +
                             `</div>` +
                         `</div>` +
@@ -1270,12 +1544,13 @@
                         `</div>` +
                     `</div>` +
                 `</div>` +
+                `${batchBarHtml}` +
                 `<div class="adj-footer">` +
                     `<button type="button" class="btn-adj btn-adj-light" onclick="resetAdjustments()">Reset Default</button>` +
                     `<div class="adj-actions">` +
                         `<button type="button" class="btn-adj btn-adj-light" onclick="window.close()">Close</button>` +
                         `<button type="button" class="btn-adj btn-adj-save" onclick="persistAdjustments()">Save Settings</button>` +
-                        `<button type="button" class="btn-adj btn-adj-print" onclick="saveAndPrint()">Save &amp; Print &#9166;</button>` +
+                        `<button type="button" class="btn-adj btn-adj-print" onclick="saveAndPrint()">Save &amp; Print All (${ preparedItems.length }) &#9166;</button>` +
                     `</div>` +
                 `</div>` +
             `</div>` +

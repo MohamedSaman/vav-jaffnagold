@@ -2984,6 +2984,7 @@ class FastProductCreate extends Component
             'label_print_body_width'    => [30.0, 73.7],
             'label_print_font_weight'   => [0.6, 2.6],
             'label_print_char_gap'      => [0.0, 1.5],
+            'label_print_qr_darkness'   => [55.0, 100.0],
         ];
 
         foreach ($numericAllowed as $key => [$min, $max]) {
@@ -3004,6 +3005,14 @@ class FastProductCreate extends Component
             Setting::updateOrCreate(
                 ['key' => 'label_print_font_style'],
                 ['value' => $adj['label_print_font_style'], 'date' => now()]
+            );
+        }
+
+        $allowedQrStyles = ['datamatrix', 'datamatrixrectangular', 'qrcode_l', 'qrcode_m', 'aztec', 'code128'];
+        if (!empty($adj['label_print_qr_style']) && in_array($adj['label_print_qr_style'], $allowedQrStyles, true)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_qr_style'],
+                ['value' => $adj['label_print_qr_style'], 'date' => now()]
             );
         }
 
@@ -3044,11 +3053,13 @@ class FastProductCreate extends Component
             'label_print_font_weight'   => 1.15,
             'label_print_char_gap'      => 0.22,
             'label_print_text_bold'     => false,
+            'label_print_qr_style'      => 'datamatrix',
+            'label_print_qr_darkness'   => 82,
             'label_print_has_saved'     => false,
         ];
 
         $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr', 'label_print_text_bold'];
-        $stringKeys = ['label_font_family', 'label_barcode_type', 'label_print_font_style'];
+        $stringKeys = ['label_font_family', 'label_barcode_type', 'label_print_font_style', 'label_print_qr_style'];
         $keys = array_keys($defaults);
 
         $rows = Setting::whereIn('key', $keys)->pluck('value', 'key');
