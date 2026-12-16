@@ -330,6 +330,9 @@ class StoreBilling extends Component
                         'wholesale_price' => 0,
                         'distributor_price' => 0,
                         'sale_item_id' => $item->id,
+                        'is_custom' => empty($item->product_id),
+                        'has_warranty' => ! empty($item->has_warranty),
+                        'warranty_duration' => ! empty($item->has_warranty) ? ($item->warranty_duration ?? '6 Months') : null,
                     ];
                 }
 
@@ -930,6 +933,8 @@ class StoreBilling extends Component
             'image' => null,
             'batch_numbers' => null,
             'is_custom' => true,
+            'has_warranty' => false,
+            'warranty_duration' => null,
         ];
 
         // Prepend to top of cart
@@ -2076,6 +2081,8 @@ class StoreBilling extends Component
             }
 
             $discountPrice = ($product['price'] * $discountPercentage) / 100;
+            $netUnitPrice = $product['price'] - round($discountPrice, 2);
+            $hasWarranty = ($netUnitPrice >= ($this->warrantyThreshold ?? 1000));
 
             $newItem = [
                 'key' => uniqid('cart_'),
@@ -2091,11 +2098,14 @@ class StoreBilling extends Component
                 'discount' => round($discountPrice, 2),
                 'discount_type' => 'percentage',
                 'discount_percentage' => $discountPercentage,
-                'total' => $product['price'] - round($discountPrice, 2),
+                'total' => $netUnitPrice,
                 'stock' => $product['stock'],
                 'pending' => $product['pending'] ?? 0,
                 'image' => $product['image'] ?? null,
                 'batch_numbers' => $batchNumbers, // Store batch info for later reference
+                'is_custom' => false,
+                'has_warranty' => $hasWarranty,
+                'warranty_duration' => $hasWarranty ? '6 Months' : null,
             ];
 
             // Prepend new item to the beginning of the cart so latest appears at top
@@ -2108,6 +2118,44 @@ class StoreBilling extends Component
 
         // Dispatch event so Alpine can focus the qty input of the newly added item (index 0)
         $this->dispatch('product-added-to-cart', index: 0);
+    }
+
+    protected function findItemIndex($itemKey)
+    {
+        foreach ($this->cart as $idx => $item) {
+            if (isset($item['key']) && (string) $item['key'] === (string) $itemKey) {
+                return $idx;
+            }
+        }
+        if (is_numeric($itemKey) && isset($this->cart[(int) $itemKey])) {
+            return (int) $itemKey;
+        }
+
+        return false;
+    }
+
+    public function toggleWarranty($itemKey)
+    {
+        $index = $this->findItemIndex($itemKey);
+        if ($index === false) {
+            return;
+        }
+
+        $newStatus = empty($this->cart[$index]['has_warranty']);
+        $this->cart[$index]['has_warranty'] = $newStatus;
+        $this->cart[$index]['warranty_duration'] = $newStatus ? '6 Months' : null;
+    }
+
+    public function updateWarranty($itemKey, $hasWarranty)
+    {
+        $index = $this->findItemIndex($itemKey);
+        if ($index === false) {
+            return;
+        }
+
+        $status = filter_var($hasWarranty, FILTER_VALIDATE_BOOLEAN);
+        $this->cart[$index]['has_warranty'] = $status;
+        $this->cart[$index]['warranty_duration'] = $status ? '6 Months' : null;
     }
 
     // Update Quantity
@@ -2795,8 +2843,8 @@ class StoreBilling extends Component
                         'total' => $item['total'],
                         'variant_value' => null,
                         'variant_id' => null,
-                        'has_warranty' => false,
-                        'warranty_duration' => null,
+                        'has_warranty' => ! empty($item['has_warranty']),
+                        'warranty_duration' => ! empty($item['has_warranty']) ? ($item['warranty_duration'] ?? '6 Months') : null,
                     ]);
 
                     Log::info('Custom Product added to Sale', [
@@ -2830,8 +2878,8 @@ class StoreBilling extends Component
                     'total' => $item['total'],
                     'variant_value' => $variantValue,
                     'variant_id' => $variantId,
-                    'has_warranty' => ($item['total'] / $item['quantity']) >= $warrantyThreshold,
-                    'warranty_duration' => ($item['total'] / $item['quantity']) >= $warrantyThreshold ? '6 Months' : null,
+                    'has_warranty' => ! empty($item['has_warranty']),
+                    'warranty_duration' => ! empty($item['has_warranty']) ? ($item['warranty_duration'] ?? '6 Months') : null,
                 ]);
 
                 // Deduct stock using FIFO method (updates both ProductBatch and ProductStock)

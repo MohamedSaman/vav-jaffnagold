@@ -206,8 +206,8 @@
         <!-- Main Content Area -->
         <main class="flex flex-1 overflow-hidden p-3 gap-3">
 
-            <!-- LEFT SECTION: Search & Cart (50%) -->
-            <aside class="w-1/2 flex flex-col bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <!-- LEFT SECTION: Search & Cart (70%) -->
+            <aside class="w-[70%] flex flex-col bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
                 {{-- Search Bar with Alpine Keyboard Navigation --}}
                 <div class="p-3 border-b border-slate-100 bg-slate-50/50"
                     wire:key="pos-staff-search-box"
@@ -370,11 +370,6 @@
                                                 value="{{ $item['name'] }}"
                                                 wire:change="updateCustomName('{{ $cartKey }}', $event.target.value)"
                                                 placeholder="Enter product name...">
-                                            <input type="text"
-                                                class="w-full text-[9px] text-slate-400 font-mono bg-slate-50 border border-slate-200 rounded px-2 py-0.5 focus:outline-none focus:border-[#161b97] transition-colors"
-                                                value="{{ $item['code'] ?? '' }}"
-                                                wire:change="updateCustomCode('{{ $cartKey }}', $event.target.value)"
-                                                placeholder="Product code...">
                                             <div class="flex items-center gap-1.5 mt-1">
                                                 <span class="inline-flex items-center gap-0.5 bg-amber-100 text-amber-700 text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
                                                     <span class="material-symbols-outlined text-[9px]">edit_square</span>
@@ -399,7 +394,6 @@
                                             class="w-8 h-8 rounded-md border border-slate-200 object-cover shrink-0">
                                         <div class="min-w-0 flex-1">
                                             <h4 class="text-xs font-bold text-slate-700 truncate max-w-[130px]" title="{{ $item['name'] }}">{{ $item['name'] }}</h4>
-                                            <p class="text-[9px] text-slate-400 font-mono">{{ $item['code'] ?? '' }}</p>
                                             <div class="mt-1">
                                                 <label class="inline-flex items-center gap-1 cursor-pointer select-none px-1.5 py-0.5 rounded border transition-all text-[9px] font-bold {{ !empty($item['has_warranty']) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-600' }}" title="Toggle 6-Month Warranty">
                                                     <input type="checkbox"
@@ -501,8 +495,8 @@
                 </div>
             </aside>
 
-            <!-- RIGHT SECTION: Selections & Bill Summary (50%) -->
-            <section class="w-1/2 flex flex-col gap-3 overflow-hidden">
+            <!-- RIGHT SECTION: Selections & Bill Summary (30%) -->
+            <section class="w-[30%] flex flex-col gap-3 overflow-hidden">
                 {{-- Selection Box (Customer/Price) --}}
                 <div class="bg-white p-2 rounded-lg shadow-sm border border-slate-200 space-y-1.5 shrink-0">
                     <div class="flex gap-2">

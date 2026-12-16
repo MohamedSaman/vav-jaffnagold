@@ -193,8 +193,8 @@
         <!-- Main Content Area -->
         <main class="flex flex-1 overflow-hidden p-3 gap-3">
 
-            <!-- LEFT SECTION: Search & Cart (50%) -->
-            <aside class="w-1/2 flex flex-col bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <!-- LEFT SECTION: Search & Cart (70%) -->
+            <aside class="w-[70%] flex flex-col bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
                 {{-- Search Bar with Alpine Keyboard Navigation --}}
                 <div class="p-3 border-b border-slate-100 bg-slate-50/50"
                     wire:key="pos-admin-search-box"
@@ -336,7 +336,7 @@
                                 <td class="px-3 py-2">
                                     <div class="flex items-center gap-2">
                                         @if(!empty($item['is_custom']))
-                                        {{-- Custom Product: Editable Name & Code --}}
+                                        {{-- Custom Product: Editable Name & Warranty Checkbox --}}
                                         <div
                                             class="w-8 h-8 rounded-md border border-amber-300 bg-amber-50 flex items-center justify-center shrink-0">
                                             <span
@@ -348,29 +348,44 @@
                                                 value="{{ $item['name'] }}"
                                                 wire:change="updateCustomName({{ $index }}, $event.target.value)"
                                                 placeholder="Enter product name...">
-                                            <input type="text"
-                                                class="w-full text-[9px] text-slate-400 font-mono bg-slate-50 border border-slate-200 rounded px-2 py-0.5 focus:outline-none focus:border-[#161b97] transition-colors"
-                                                value="{{ $item['code'] ?? '' }}"
-                                                wire:change="updateCustomCode({{ $index }}, $event.target.value)"
-                                                placeholder="Product code...">
-                                            <span
-                                                class="inline-flex items-center gap-0.5 mt-0.5 bg-amber-100 text-amber-700 text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
-                                                <span class="material-symbols-outlined text-[9px]">edit_square</span>
-                                                CUSTOM
-                                            </span>
+                                            <div class="flex items-center gap-1.5 mt-1">
+                                                <span
+                                                    class="inline-flex items-center gap-0.5 bg-amber-100 text-amber-700 text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
+                                                    <span class="material-symbols-outlined text-[9px]">edit_square</span>
+                                                    CUSTOM
+                                                </span>
+                                                <label class="inline-flex items-center gap-1 cursor-pointer select-none px-1.5 py-0.5 rounded border transition-all text-[9px] font-bold {{ !empty($item['has_warranty']) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-600' }}" title="Toggle 6-Month Warranty">
+                                                    <input type="checkbox"
+                                                        wire:change="updateWarranty('{{ $cartKey }}', $event.target.checked)"
+                                                        @checked(!empty($item['has_warranty']))
+                                                        class="rounded border-slate-300 text-emerald-600 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer accent-emerald-600">
+                                                    <span class="flex items-center gap-0.5">
+                                                        <span class="material-symbols-outlined text-[11px] leading-none">{{ !empty($item['has_warranty']) ? 'verified' : 'shield' }}</span>
+                                                        {{ !empty($item['has_warranty']) ? '6M Warranty' : 'Warranty' }}
+                                                    </span>
+                                                </label>
+                                            </div>
                                         </div>
                                         @else
                                         {{-- Regular Product --}}
-                                        <img src="{{ $this->getImageUrl($item['image']) }}"
+                                        <img src="{{ $item['image_url'] ?? $this->getImageUrl($item['image']) }}"
                                             onerror="this.onerror=null;this.src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSrn_80I-lMAa0pVBNmFmQ7VI6l4rr74JW-eQ&s';"
                                             class="w-8 h-8 rounded-md border border-slate-200 object-cover shrink-0">
-                                        <div class="min-w-0">
-                                            <h4 class="text-xs font-bold text-slate-700 truncate max-w-[120px]"
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="text-xs font-bold text-slate-700 truncate max-w-[130px]"
                                                 title="{{ $item['name'] }}">{{ $item['name'] }}</h4>
-                                            @if(($item['total'] / $item['quantity']) >= $warrantyThreshold)
-                                            <p class="text-[9px] text-emerald-600 font-bold italic">6-Month Warranty</p>
-                                            @endif
-                                            <p class="text-[9px] text-slate-400 font-mono">{{ $item['code'] ?? '' }}</p>
+                                            <div class="mt-1">
+                                                <label class="inline-flex items-center gap-1 cursor-pointer select-none px-1.5 py-0.5 rounded border transition-all text-[9px] font-bold {{ !empty($item['has_warranty']) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-600' }}" title="Toggle 6-Month Warranty">
+                                                    <input type="checkbox"
+                                                        wire:change="updateWarranty('{{ $cartKey }}', $event.target.checked)"
+                                                        @checked(!empty($item['has_warranty']))
+                                                        class="rounded border-slate-300 text-emerald-600 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer accent-emerald-600">
+                                                    <span class="flex items-center gap-0.5">
+                                                        <span class="material-symbols-outlined text-[11px] leading-none">{{ !empty($item['has_warranty']) ? 'verified' : 'shield' }}</span>
+                                                        {{ !empty($item['has_warranty']) ? '6M Warranty' : 'Warranty' }}
+                                                    </span>
+                                                </label>
+                                            </div>
                                         </div>
                                         @endif
                                     </div>
@@ -481,8 +496,8 @@
                 </div>
             </aside>
 
-            <!-- RIGHT SECTION: Selections & Bill Summary (50%) -->
-            <section class="w-1/2 flex flex-col gap-3 overflow-hidden">
+            <!-- RIGHT SECTION: Selections & Bill Summary (30%) -->
+            <section class="w-[30%] flex flex-col gap-3 overflow-hidden">
                 {{-- Selection Box (Customer/Price) --}}
                 <div class="bg-white p-2 rounded-lg shadow-sm border border-slate-200 space-y-1.5 shrink-0">
                     <div class="flex gap-2">
