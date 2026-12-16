@@ -247,7 +247,9 @@ class StoreBilling extends Component
                             $this->bankTransferBankName = $payment->bank_name ?? '';
                             $this->bankTransferReferenceNumber = $payment->payment_reference ?? '';
                         } elseif ($method === 'credit') {
-                            $this->paymentMethod = 'credit';
+                            $this->paymentMethod = 'cash';
+                            $this->amountReceived = 0;
+                            $this->cashAmount = 0;
                         }
                     } elseif ($paymentMethods->count() > 1) {
                         // Multiple payment methods
@@ -279,9 +281,11 @@ class StoreBilling extends Component
                         $this->amountReceived = $this->cashAmount;
                     }
                 } else {
-                    // No payments yet - likely credit sale or pending
+                    // No payments yet - unpaid due sale
                     if ($this->editingSale->payment_status === 'pending' || $this->editingSale->due_amount > 0) {
-                        $this->paymentMethod = 'credit';
+                        $this->paymentMethod = 'cash';
+                        $this->amountReceived = 0;
+                        $this->cashAmount = 0;
                     }
                 }
 
@@ -1103,10 +1107,10 @@ class StoreBilling extends Component
             $total = $this->cashAmount;
         } elseif ($this->paymentMethod === 'cheque') {
             $total = collect($this->cheques)->sum('amount');
-        } elseif ($this->paymentMethod === 'bank_transfer') {
+        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
             $total = $this->bankTransferAmount;
         } elseif ($this->paymentMethod === 'multiple') {
-            $total = $this->cashAmount + collect($this->cheques)->sum('amount');
+            $total = $this->cashAmount + collect($this->cheques)->sum('amount') + floatval($this->bankTransferAmount);
         }
 
         return $total;
@@ -1185,7 +1189,7 @@ class StoreBilling extends Component
         if ($value === 'cash') {
             $this->cashAmount = $this->grandTotal;
             $this->amountReceived = $this->grandTotal;
-        } elseif ($value === 'bank_transfer') {
+        } elseif ($value === 'bank_transfer' || $value === 'online' || $value === 'card') {
             $this->bankTransferAmount = $this->grandTotal;
         } elseif ($value === 'cheque') {
             $this->tempChequeAmount = $this->grandTotal;
@@ -1193,6 +1197,32 @@ class StoreBilling extends Component
             // When multiple payments selected, default the cash portion to remaining after any cheques
             $this->cashAmount = max(0, $this->grandTotal - collect($this->cheques)->sum('amount'));
         }
+    }
+
+    public function updatedAmountReceived($value)
+    {
+        if ($value === null || $value === '') {
+            $this->amountReceived = 0;
+            $this->cashAmount = 0;
+
+            return;
+        }
+
+        $clean = preg_replace('/[^0-9.]/', '', (string) $value);
+        $this->amountReceived = ($clean === '' || ! is_numeric($clean)) ? 0 : (float) $clean;
+        $this->cashAmount = $this->amountReceived;
+    }
+
+    public function updatedBankTransferAmount($value)
+    {
+        if ($value === null || $value === '') {
+            $this->bankTransferAmount = 0;
+
+            return;
+        }
+
+        $clean = preg_replace('/[^0-9.]/', '', (string) $value);
+        $this->bankTransferAmount = ($clean === '' || ! is_numeric($clean)) ? 0 : (float) $clean;
     }
 
     // Helper method to get price based on price type
@@ -2391,10 +2421,13 @@ class StoreBilling extends Component
             return;
         }
 
-        // Validate payment method specific fields
+        $this->amountReceived = round(floatval($this->amountReceived ?: 0), 2);
+        $this->bankTransferAmount = round(floatval($this->bankTransferAmount ?: 0), 2);
+
+        // Validate payment method specific fields (0 or partial saves remaining balance as due)
         if ($this->paymentMethod === 'cash') {
-            if ($this->amountReceived < $this->grandTotal) {
-                $this->showToast('error', 'Amount received must be at least Rs. '.number_format($this->grandTotal, 2));
+            if ($this->amountReceived < 0) {
+                $this->showToast('error', 'Amount received cannot be negative.');
 
                 return;
             }
@@ -2413,21 +2446,17 @@ class StoreBilling extends Component
                 return;
             }
         } elseif ($this->paymentMethod === 'multiple') {
-            $totalMultiple = ($this->cashAmount ?? 0) + collect($this->cheques)->sum('amount');
-            if ($totalMultiple <= 0) {
-                $this->showToast('error', 'Please specify a cash amount or add at least one cheque.');
+            if ($this->amountReceived < 0 || $this->bankTransferAmount < 0) {
+                $this->showToast('error', 'Payment amounts cannot be negative.');
 
                 return;
             }
-            // Allow overpayment in multiple payments
-            // (removed check that prevented exceeding grand total)
-        } elseif ($this->paymentMethod === 'bank_transfer') {
-            if ($this->bankTransferAmount <= 0) {
-                $this->showToast('error', 'Please enter bank transfer amount.');
+        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
+            if ($this->bankTransferAmount < 0) {
+                $this->showToast('error', 'Entered '.(in_array($this->paymentMethod, ['online', 'card']) ? 'card' : 'bank transfer').' amount cannot be negative.');
 
                 return;
             }
-            // Allow overpayment in bank transfers (removed check that prevented exceeding grand total)
         }
 
         // Set cash amount from amount received for cash payments
@@ -2467,10 +2496,13 @@ class StoreBilling extends Component
             return;
         }
 
-        // Validate payment method specific fields
+        $this->amountReceived = round(floatval($this->amountReceived ?: 0), 2);
+        $this->bankTransferAmount = round(floatval($this->bankTransferAmount ?: 0), 2);
+
+        // Validate payment method specific fields (0 or partial saves remaining balance as due)
         if ($this->paymentMethod === 'cash') {
-            if ($this->amountReceived < $this->grandTotal) {
-                $this->showToast('error', 'Amount received must be at least Rs. '.number_format($this->grandTotal, 2));
+            if ($this->amountReceived < 0) {
+                $this->showToast('error', 'Amount received cannot be negative.');
 
                 return;
             }
@@ -2489,21 +2521,17 @@ class StoreBilling extends Component
                 return;
             }
         } elseif ($this->paymentMethod === 'multiple') {
-            $totalMultiple = ($this->cashAmount ?? 0) + collect($this->cheques)->sum('amount');
-            if ($totalMultiple <= 0) {
-                $this->showToast('error', 'Please specify a cash amount or add at least one cheque.');
+            if ($this->amountReceived < 0 || $this->bankTransferAmount < 0) {
+                $this->showToast('error', 'Payment amounts cannot be negative.');
 
                 return;
             }
-            // Allow overpayment in multiple payments
-            // (removed check that prevented exceeding grand total)
-        } elseif ($this->paymentMethod === 'bank_transfer') {
-            if ($this->bankTransferAmount <= 0) {
-                $this->showToast('error', 'Please enter bank transfer amount.');
+        } elseif ($this->paymentMethod === 'bank_transfer' || $this->paymentMethod === 'online' || $this->paymentMethod === 'card') {
+            if ($this->bankTransferAmount < 0) {
+                $this->showToast('error', 'Entered '.(in_array($this->paymentMethod, ['online', 'card']) ? 'card' : 'bank transfer').' amount cannot be negative.');
 
                 return;
             }
-            // Allow overpayment in bank transfers (removed check that prevented exceeding grand total)
         }
 
         // Set cash amount from amount received for cash payments
@@ -2918,12 +2946,13 @@ class StoreBilling extends Component
                         ? round(floatval($this->totalPaidAmount), 2)
                         : null;
 
+                    $singlePaymentMethod = in_array(strtolower($this->paymentMethod ?? ''), ['online', 'card']) ? 'card' : $this->paymentMethod;
                     $payment = Payment::create([
                         'customer_id' => $customer->id,
                         'sale_id' => $sale->id,
                         'amount' => $actualPaymentAmount,
                         'amount_tendered' => $amountTendered,
-                        'payment_method' => $this->paymentMethod,
+                        'payment_method' => $singlePaymentMethod,
                         'payment_date' => $sale->created_at ?? now(),
                         'is_completed' => true,
                         'status' => 'paid',

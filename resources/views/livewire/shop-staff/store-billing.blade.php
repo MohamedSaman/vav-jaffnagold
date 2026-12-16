@@ -984,30 +984,27 @@
                         <div class="flex rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
                             <button type="button"
                                 wire:click="$set('paymentMethod','cash')"
-                                class="flex-1 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase transition-all {{ $paymentMethod === 'cash' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 text-[10px] sm:text-xs font-black uppercase transition-all {{ $paymentMethod === 'cash' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
                                 <span class="material-symbols-outlined text-sm sm:text-base">payments</span>
-                                Cash
+                                <span>Cash</span>
                             </button>
                             <button type="button"
                                 wire:click="$set('paymentMethod','bank_transfer')"
-                                class="flex-1 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase transition-all border-l border-slate-200 {{ $paymentMethod === 'bank_transfer' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 text-[10px] sm:text-xs font-black uppercase transition-all border-l border-slate-200 {{ $paymentMethod === 'bank_transfer' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
                                 <span class="material-symbols-outlined text-sm sm:text-base">account_balance</span>
-                                Bank 
+                                <span>Bank</span>
                             </button>
                             <button type="button"
                                 wire:click="$set('paymentMethod','card')"
-                                class="flex-1 min-w-0 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase whitespace-nowrap transition-all border-l border-slate-200 {{ in_array($paymentMethod, ['card', 'online']) ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                class="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 text-[10px] sm:text-xs font-black uppercase whitespace-nowrap transition-all border-l border-slate-200 {{ in_array($paymentMethod, ['card', 'online']) ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
                                 <span class="inline-flex shrink-0 items-center" aria-label="Visa and Mastercard accepted">
-                                    <svg class="w-9 h-5 sm:w-10 sm:h-5" viewBox="0 0 40 20" role="img" aria-hidden="true">
+                                    <svg class="w-8 h-4 sm:w-9 sm:h-5" viewBox="0 0 40 20" role="img" aria-hidden="true">
                                         <text x="0" y="13" font-size="8" font-weight="900" font-style="italic" fill="{{ in_array($paymentMethod, ['card', 'online']) ? '#ffffff' : '#1a1f71' }}">VISA</text>
                                         <circle cx="28" cy="10" r="7" fill="#eb001b"/>
                                         <circle cx="34" cy="10" r="7" fill="#f79e1b" fill-opacity=".95"/>
                                     </svg>
                                 </span>
-                                <span class="leading-[1.05] text-[9px] sm:text-[10px]">Card<br>Pay</span>
-                            </button>
-                            <button type="button" wire:click="$set('paymentMethod','credit')" class="flex-1 flex items-center justify-center gap-1 px-1 py-2.5 text-[10px] sm:text-xs font-black uppercase transition-all border-l border-slate-200 {{ $paymentMethod === 'credit' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
-                                <span class="material-symbols-outlined text-sm sm:text-base">event</span> Due
+                                <span>Card</span>
                             </button>
                         </div>
                         @else
@@ -1112,9 +1109,41 @@
                                     oninput="this.value = this.value.replace(/[^0-9\.]/g, '')"
                                     x-model="bankAmount"
                                     @input="onBankChange($event.target.value)"
+                                    @keydown.enter.prevent="$wire.set('bankTransferAmount', parseFloat(bankAmount) || 0, false); $wire.completeSaleWithPaymentAndPrint()"
                                     @blur="$wire.set('bankTransferAmount', parseFloat(bankAmount) || 0, false)">
                             </div>
+                            @if($paymentMethod !== 'multiple')
+                            <p class="text-[9px] text-slate-400 mt-1">Leave empty or enter 0 to save as due.</p>
+                            @endif
                         </div>
+
+                        @if($paymentMethod !== 'multiple')
+                        {{-- Dynamic Due / Balanced Display for Bank Transfer & Card --}}
+                        <div x-show="due > 0"
+                            class="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                            <div class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-amber-600 text-base">pending_actions</span>
+                                <span class="text-[9px] font-black text-amber-700 uppercase tracking-widest">Remaining Balance / Due</span>
+                            </div>
+                            <span class="text-lg font-black text-amber-700">Rs. <span x-text="fmt(due)"></span></span>
+                        </div>
+                        <div x-show="due <= 0 && change > 0"
+                            class="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <div class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-emerald-600 text-base">currency_exchange</span>
+                                <span class="text-[9px] font-black text-emerald-700 uppercase tracking-widest">Overpayment / Balance</span>
+                            </div>
+                            <span class="text-lg font-black text-emerald-700">Rs. <span x-text="fmt(change)"></span></span>
+                        </div>
+                        <div x-show="due <= 0 && change <= 0"
+                            class="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <div class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-emerald-600 text-base">check_circle</span>
+                                <span class="text-[9px] font-black text-emerald-700 uppercase tracking-widest">Payment Balanced</span>
+                            </div>
+                            <span class="text-xs font-black text-emerald-700">Exact Amount (Rs. <span x-text="fmt(grandTotal)"></span>)</span>
+                        </div>
+                        @endif
                         <div>
                             <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">
                                 {{ (in_array($paymentMethod, ['card', 'online']) || ($paymentMethod === 'multiple' && in_array($splitSecondaryMethod, ['card', 'online']))) ? 'Card Type' : 'Bank Name' }}
@@ -1202,17 +1231,9 @@
                                 {{ $paymentMethod === 'cash' ? 'Cash Payment' : (in_array($paymentMethod, ['card', 'online']) ? 'Card Payment' : ($paymentMethod === 'multiple' ? 'Split Payment' : 'Bank Transfer')) }}
                             </p>
                         </div>
-                        @if($paymentMethod === 'cash' && (float) ($amountReceived ?: 0) >= (float) ($grandTotal ?? 0))
-                        <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
-                        @elseif($paymentMethod === 'cash' && (float) ($amountReceived ?: 0) > 0)
-                          <span class="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Partial</span>
-                        @elseif(($paymentMethod === 'bank_transfer' || in_array($paymentMethod, ['card', 'online'])) && (float) ($bankTransferAmount ?: 0) >= (float) ($grandTotal ?? 0))
-                        <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
-                        @elseif($paymentMethod === 'multiple' && ((float) ($amountReceived ?: 0) + (float) ($bankTransferAmount ?: 0)) >= (float) ($grandTotal ?? 0))
-                        <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
-                        @elseif($paymentMethod === 'multiple' && ((float) ($amountReceived ?: 0) + (float) ($bankTransferAmount ?: 0)) > 0)
-                        <span class="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Partial</span>
-                        @endif
+                        <span x-show="totalPaid >= grandTotal" class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
+                        <span x-show="totalPaid > 0 && totalPaid < grandTotal" class="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Partial / Due</span>
+                        <span x-show="totalPaid <= 0" class="text-[9px] font-black text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">Full Due</span>
                     </div>
 
                     {{-- Actions --}}
@@ -1423,7 +1444,12 @@
                         </div>
                         @endforeach
                         @else
-                        @if($createdSale->payment_type == 'full' && ($createdSale->payments->count() == 0 || $createdSale->payments->first()->payment_method == 'cash'))
+                        @if($createdSale->due_amount > 0 && $createdSale->payments->count() == 0)
+                        <div style="display: flex;">
+                            <span style="width: 110px;">Payment Method</span>
+                            <span>: DUE</span>
+                        </div>
+                        @elseif($createdSale->payment_type == 'full' && ($createdSale->payments->count() == 0 || $createdSale->payments->first()->payment_method == 'cash'))
                         <div style="display: flex;">
                             <span style="width: 110px;">Payment Method</span>
                             <span>: CASH</span>

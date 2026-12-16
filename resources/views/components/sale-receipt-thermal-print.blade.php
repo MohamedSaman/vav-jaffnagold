@@ -234,7 +234,12 @@
             </div>
             @endforeach
             @else
-            @if($sale->payment_type == 'full' && ($sale->payments->count() == 0 || $sale->payments->first()->payment_method == 'cash'))
+            @if($sale->due_amount > 0 && $sale->payments->count() == 0)
+            <div style="display: flex;">
+                <span style="width: 110px;">Payment Method</span>
+                <span>: DUE</span>
+            </div>
+            @elseif($sale->payment_type == 'full' && ($sale->payments->count() == 0 || $sale->payments->first()->payment_method == 'cash'))
             <div style="display: flex;">
                 <span style="width: 110px;">Payment Method</span>
                 <span>: CASH</span>
