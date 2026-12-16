@@ -5,6 +5,28 @@
     } catch (\Throwable $e) {
         $savedServerBillPrinter = '';
     }
+
+    $qzRoutesConfig = [
+        'cert' => route('qz.certificate'),
+        'certDownload' => route('qz.certificate.download'),
+        'sign' => route('qz.sign'),
+        'savePrinter' => route('qz.printer.save'),
+        'saleThermalBase' => url('/bill-print/sale'),
+        'quotationThermalBase' => url('/bill-print/quotation'),
+        'goldPlatingThermalBase' => url('/bill-print/gold-plating'),
+        'dummySaleThermal' => route('bill-print.dummy-sale'),
+    ];
+
+    $qzShopMetaConfig = [
+        'name' => config('shop.name', 'JAFFNA GOLD COVERING'),
+        'branch' => config('shop.branch', 'Vavuniya Branch'),
+        'address' => config('shop.address', 'No.51, Tharmalingam Road, Vavuniya'),
+        'phone' => config('shop.phone', '0761919650'),
+        'hotline' => config('shop.hotline', '0242223878'),
+        'email' => config('shop.email', 'info@jaffnagold.com'),
+    ];
+
+    $qzCsrfToken = csrf_token();
 @endphp
 
 <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.min.js" defer onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/qz-tray@2.2.4/qz-tray.js';document.head.appendChild(s);})()"></script>
@@ -142,24 +164,9 @@
 
     const STORAGE_KEY = 'jg_qz_bill_printer_name';
     const SERVER_DEFAULT_PRINTER = @json($savedServerBillPrinter);
-    const QZ_ROUTES = {
-        cert: @json(route('qz.certificate')),
-        certDownload: @json(route('qz.certificate.download')),
-        sign: @json(route('qz.sign')),
-        savePrinter: @json(route('qz.printer.save')),
-        saleThermalBase: @json(url('/bill-print/sale')),
-        quotationThermalBase: @json(url('/bill-print/quotation')),
-        goldPlatingThermalBase: @json(url('/bill-print/gold-plating')),
-        dummySaleThermal: @json(route('bill-print.dummy-sale'))
-    };
-    const SHOP_META = {
-        name: @json(config('shop.name', 'JAFFNA GOLD COVERING')),
-        branch: @json(config('shop.branch', 'Vavuniya Branch')),
-        address: @json(config('shop.address', 'No.51, Tharmalingam Road, Vavuniya')),
-        phone: @json(config('shop.phone', '0761919650')),
-        hotline: @json(config('shop.hotline', '0242223878')),
-        email: @json(config('shop.email', 'info@jaffnagold.com'))
-    };
+    const QZ_ROUTES = @json($qzRoutesConfig);
+    const SHOP_META = @json($qzShopMetaConfig);
+    const FALLBACK_CSRF = @json($qzCsrfToken);
 
     let cachedCert = null;
     let securityConfigured = false;
@@ -167,7 +174,7 @@
 
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
-        return meta ? meta.getAttribute('content') : @json(csrf_token());
+        return meta ? meta.getAttribute('content') : FALLBACK_CSRF;
     }
 
     function showPrintToast(type, message, durationMs) {
