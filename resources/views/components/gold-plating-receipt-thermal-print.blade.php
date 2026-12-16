@@ -74,8 +74,9 @@
             <div style="font-size: 11px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 3px;">
                 {{ config('shop.branch', 'VAVUNIYA BRANCH') }}
             </div>
-            <div style="font-size: 10px; font-weight: normal;">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</div>
-            <div style="font-size: 10px; font-weight: normal;">Tel: {{ config('shop.phone', '0761919650') }} | Hotline: {{ config('shop.hotline', '021 222 85 89') }}</div>
+            <div style="font-size: 10px; font-weight: normal;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
+            <div style="font-size: 10px; font-weight: normal;">Tel: {{ config('shop.phone', '0761919650') }} | Hotline: {{ config('shop.hotline', '0242223878') }}</div>
+            <div style="font-size: 10px; font-weight: normal;">Email: {{ config('shop.email', 'info@jaffnagold.com') }}</div>
             <div style="margin-top: 5px; font-size: 12px; background: #000; color: #fff; padding: 2px 0; text-transform: uppercase;">
                 @if($order->order_category === 'handmade')
                     WORKSHOP PLATING JOB SLIP

@@ -97,11 +97,11 @@
                                     <td class="excel-value py-2 px-3 text-success">{{ number_format($summaryData['cashSale'], 0) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="excel-label ps-4 py-2">Online</td>
+                                    <td class="excel-label ps-4 py-2">Card</td>
                                     <td class="excel-value py-2 px-3 text-primary">{{ number_format($summaryData['onlineSale'], 0) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="excel-label ps-4 py-2">ATM</td>
+                                    <td class="excel-label ps-4 py-2">Bank Transfer</td>
                                     <td class="excel-value py-2 px-3 text-info">{{ number_format($summaryData['bankSale'], 0) }}</td>
                                 </tr>
                                 <tr>
@@ -114,7 +114,7 @@
                                 </tr>
                                 @if(($summaryData['platingOnline'] ?? 0) > 0)
                                 <tr>
-                                    <td class="excel-label ps-4 py-2">Gold Plating / Services (Online)</td>
+                                    <td class="excel-label ps-4 py-2">Gold Plating / Services (Card)</td>
                                     <td class="excel-value py-2 px-3 text-primary">{{ number_format($summaryData['platingOnline'] ?? 0, 0) }}</td>
                                 </tr>
                                 @endif

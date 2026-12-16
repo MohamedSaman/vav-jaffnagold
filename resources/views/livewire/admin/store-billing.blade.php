@@ -89,6 +89,95 @@
             </div>
 
             <div class="flex items-center gap-2">
+                {{-- Dynamic Default Discount Badge / Editor --}}
+                <div class="relative"
+                    x-data="{
+                        editing: false,
+                        val: {{ (float) ($defaultRetailDiscountPercentage ?? 20) }},
+                        openEdit() {
+                            this.val = {{ (float) ($defaultRetailDiscountPercentage ?? 20) }};
+                            this.editing = true;
+                            this.$nextTick(() => {
+                                if (this.$refs.discInput) {
+                                    this.$refs.discInput.focus();
+                                    this.$refs.discInput.select();
+                                }
+                            });
+                        },
+                        save() {
+                            let num = Math.max(0, Math.min(100, parseFloat(this.val) || 0));
+                            this.val = num;
+                            this.editing = false;
+                            $wire.updateDefaultDiscountPercentage(num);
+                        }
+                    }"
+                    @click.outside="if (editing) editing = false">
+                    <button
+                        type="button"
+                        x-show="!editing"
+                        @click="openEdit()"
+                        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 transition-all text-xs font-black shadow-sm tracking-tight cursor-pointer"
+                        title="Click to change default discount percentage">
+                        <span class="material-symbols-outlined text-base">percent</span>
+                        <span>DEFAULT DISC: <span class="underline decoration-dotted">{{ rtrim(rtrim(number_format($defaultRetailDiscountPercentage ?? 20, 2, '.', ''), '0'), '.') }}%</span></span>
+                        <span class="material-symbols-outlined text-xs opacity-70">edit</span>
+                    </button>
+
+                    <div
+                        x-show="editing"
+                        x-cloak
+                        class="flex items-center gap-1 bg-white border-2 border-emerald-500 rounded-full px-2.5 py-1 shadow-md">
+                        <span class="text-[10px] font-black text-emerald-700 uppercase">Disc:</span>
+                        <input
+                            type="number"
+                            x-ref="discInput"
+                            x-model="val"
+                            min="0"
+                            max="100"
+                            step="any"
+                            @keydown.enter.prevent="save()"
+                            @keydown.escape.prevent="editing = false"
+                            class="w-14 px-1.5 py-0.5 text-xs font-black text-center text-emerald-800 bg-emerald-50 border border-emerald-200 rounded focus:outline-none focus:border-emerald-600" />
+                        <span class="text-xs font-black text-emerald-700">%</span>
+                        <button
+                            type="button"
+                            @click="save()"
+                            class="w-6 h-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors"
+                            title="Save">
+                            <span class="material-symbols-outlined text-xs">check</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="editing = false"
+                            class="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors"
+                            title="Cancel">
+                            <span class="material-symbols-outlined text-xs">close</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div wire:ignore class="flex items-center">
+                    <button
+                        type="button"
+                        data-qz-bill-printer-btn
+                        onclick="window.openQzBillPrinterSetup && window.openQzBillPrinterSetup()"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-all text-xs font-black shadow-sm tracking-tight cursor-pointer"
+                        title="Select silent QZ Tray thermal bill printer">
+                        <span data-qz-bill-printer-dot style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#94a3b8;"></span>
+                        <span class="material-symbols-outlined text-base text-[#161b97]">print</span>
+                        <span data-qz-bill-printer-label>Bill Printer</span>
+                    </button>
+                </div>
+                @if($lastSaleId)
+                <button
+                    type="button"
+                    onclick="window.directPrintSaleThermal({{ $lastSaleId }})"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white border border-slate-900 transition-all text-xs font-black shadow-sm tracking-tight"
+                    title="Directly reprint last completed bill without any dialog">
+                    <span class="material-symbols-outlined text-base">receipt_long</span>
+                    REPRINT LAST
+                </button>
+                @endif
                 <div class="bg-slate-100 px-3 py-1 rounded border border-slate-200">
                     <span class="font-mono text-base font-bold text-[#161b97] tracking-widest"
                         id="posClock">00:00:00</span>
@@ -104,55 +193,85 @@
         <!-- Main Content Area -->
         <main class="flex flex-1 overflow-hidden p-3 gap-3">
 
-            <!-- LEFT SECTION: Search & Cart (50%) -->
-            <aside class="w-1/2 flex flex-col bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <!-- LEFT SECTION: Search & Cart (70%) -->
+            <aside class="w-[70%] flex flex-col bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
                 {{-- Search Bar with Alpine Keyboard Navigation --}}
-                <div class="p-3 border-b border-slate-100 bg-slate-50/50" x-data="{ highlightIndex: -1 }"
+                <div class="p-3 border-b border-slate-100 bg-slate-50/50"
+                    wire:key="pos-admin-search-box"
+                    x-data="{
+                        highlightIndex: -1,
+                        get totalItems() {
+                            return document.querySelectorAll('[data-search-result]').length;
+                        },
+                        moveDown() {
+                            const count = this.totalItems;
+                            if (count > 0) {
+                                this.highlightIndex = (this.highlightIndex + 1) % count;
+                                this.scrollToActive();
+                            }
+                        },
+                        moveUp() {
+                            const count = this.totalItems;
+                            if (count > 0) {
+                                this.highlightIndex = this.highlightIndex <= 0 ? count - 1 : this.highlightIndex - 1;
+                                this.scrollToActive();
+                            }
+                        },
+                        selectCurrent() {
+                            if (this.highlightIndex >= 0) {
+                                $wire.addToCartByIndex(this.highlightIndex);
+                                this.highlightIndex = -1;
+                            } else {
+                                let val = $refs.searchInput ? $refs.searchInput.value : '';
+                                if ($refs.searchInput) $refs.searchInput.value = '';
+                                if (val && val.trim().length > 0) {
+                                    $wire.handleBarcodeOrSearch(val);
+                                }
+                            }
+                        },
+                        scrollToActive() {
+                            $nextTick(() => {
+                                const el = document.querySelector(`[data-search-index='${this.highlightIndex}']`);
+                                if (el) el.scrollIntoView({ block: 'nearest' });
+                            });
+                        }
+                    }"
                     x-on:product-added-to-cart.window="
                          highlightIndex = -1;
                          $nextTick(() => {
                              if ($refs.searchInput) { $refs.searchInput.focus(); $refs.searchInput.select(); }
                          })
-                     " x-init="$nextTick(() => { if ($refs.searchInput) $refs.searchInput.focus(); })">
+                    "
+                    x-init="$nextTick(() => { if ($refs.searchInput) $refs.searchInput.focus(); })">
                     <div class="relative">
                         <span
                             class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
                         <input
                             class="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-md focus:ring-2 focus:ring-[#161b97]/20 focus:border-[#161b97] outline-none text-sm transition-all"
-                            x-ref="searchInput" wire:model.live.debounce.300ms="search"
-                            placeholder="Scan barcode or type product name..." type="text"
-                            x-on:keydown.arrow-down.prevent="
-                                let items = document.querySelectorAll('[data-search-result]');
-                                if (items.length > 0) {
-                                    highlightIndex = (highlightIndex + 1) % items.length;
-                                    items[highlightIndex]?.scrollIntoView({ block: 'nearest' });
-                                }
-                            " x-on:keydown.arrow-up.prevent="
-                                let items = document.querySelectorAll('[data-search-result]');
-                                if (items.length > 0) {
-                                    highlightIndex = highlightIndex <= 0 ? items.length - 1 : highlightIndex - 1;
-                                    items[highlightIndex]?.scrollIntoView({ block: 'nearest' });
-                                }
-                            " x-on:keydown.enter.prevent="
-                                if (highlightIndex >= 0) {
-                                    let items = document.querySelectorAll('[data-search-result]');
-                                    if (items[highlightIndex]) items[highlightIndex].click();
-                                    highlightIndex = -1;
-                                }
-                            " x-on:keydown.escape.prevent="
-                                highlightIndex = -1;
-                                $wire.set('search', '');
-                            " x-on:input="highlightIndex = -1">
+                            x-ref="searchInput"
+                            wire:model.live.debounce.250ms="search"
+                            placeholder="Scan barcode or type product name / code..."
+                            type="text"
+                            @keydown.down.prevent="moveDown()"
+                            @keydown.arrow-down.prevent="moveDown()"
+                            @keydown.up.prevent="moveUp()"
+                            @keydown.arrow-up.prevent="moveUp()"
+                            @keydown.enter.prevent="selectCurrent()"
+                            @keydown.escape.prevent="highlightIndex = -1; $wire.set('search', '')"
+                            @input="highlightIndex = -1">
 
                         <!-- Search Dropdown -->
                         @if($search && count($searchResults) > 0)
                         <div
-                            class="absolute w-full mt-2 bg-white border border-slate-200 rounded-lg shadow-2xl z-50 max-h-96 overflow-y-auto custom-scrollbar">
+                            class="absolute w-full mt-2 bg-white border border-slate-200 rounded-lg shadow-2xl z-50 max-h-96 overflow-y-auto custom-scrollbar"
+                            wire:key="admin-search-dropdown-{{ count($searchResults) }}">
                             @foreach($searchResults as $sIndex => $res)
                             <div class="flex items-center gap-3 p-3 cursor-pointer border-b border-slate-50 last:border-0 transition-colors"
-                                data-search-result data-search-index="{{ $sIndex }}"
-                                :class="highlightIndex === {{ $sIndex }} ? 'bg-blue-50 border-l-2 !border-l-[#161b97]' : 'hover:bg-slate-50'"
-                                wire:click="addToCart({{ json_encode($res) }})"
+                                wire:key="search-res-{{ $res['id'] ?? $sIndex }}"
+                                data-search-result
+                                data-search-index="{{ $sIndex }}"
+                                :class="highlightIndex === {{ $sIndex }} ? 'bg-blue-100/70 border-l-4 !border-l-[#161b97] shadow-sm' : 'hover:bg-slate-50'"
+                                wire:click="addToCartByIndex({{ $sIndex }})"
                                 x-on:mouseenter="highlightIndex = {{ $sIndex }}">
                                 <img src="{{ $this->getImageUrl($res['image']) }}"
                                     onerror="this.onerror=null;this.src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSrn_80I-lMAa0pVBNmFmQ7VI6l4rr74JW-eQ&s';"
@@ -217,7 +336,7 @@
                                 <td class="px-3 py-2">
                                     <div class="flex items-center gap-2">
                                         @if(!empty($item['is_custom']))
-                                        {{-- Custom Product: Editable Name & Code --}}
+                                        {{-- Custom Product: Editable Name & Warranty Checkbox --}}
                                         <div
                                             class="w-8 h-8 rounded-md border border-amber-300 bg-amber-50 flex items-center justify-center shrink-0">
                                             <span
@@ -229,29 +348,44 @@
                                                 value="{{ $item['name'] }}"
                                                 wire:change="updateCustomName({{ $index }}, $event.target.value)"
                                                 placeholder="Enter product name...">
-                                            <input type="text"
-                                                class="w-full text-[9px] text-slate-400 font-mono bg-slate-50 border border-slate-200 rounded px-2 py-0.5 focus:outline-none focus:border-[#161b97] transition-colors"
-                                                value="{{ $item['code'] ?? '' }}"
-                                                wire:change="updateCustomCode({{ $index }}, $event.target.value)"
-                                                placeholder="Product code...">
-                                            <span
-                                                class="inline-flex items-center gap-0.5 mt-0.5 bg-amber-100 text-amber-700 text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
-                                                <span class="material-symbols-outlined text-[9px]">edit_square</span>
-                                                CUSTOM
-                                            </span>
+                                            <div class="flex items-center gap-1.5 mt-1">
+                                                <span
+                                                    class="inline-flex items-center gap-0.5 bg-amber-100 text-amber-700 text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
+                                                    <span class="material-symbols-outlined text-[9px]">edit_square</span>
+                                                    CUSTOM
+                                                </span>
+                                                <label class="inline-flex items-center gap-1 cursor-pointer select-none px-1.5 py-0.5 rounded border transition-all text-[9px] font-bold {{ !empty($item['has_warranty']) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-600' }}" title="Toggle 6-Month Warranty">
+                                                    <input type="checkbox"
+                                                        wire:change="updateWarranty('{{ $cartKey }}', $event.target.checked)"
+                                                        @checked(!empty($item['has_warranty']))
+                                                        class="rounded border-slate-300 text-emerald-600 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer accent-emerald-600">
+                                                    <span class="flex items-center gap-0.5">
+                                                        <span class="material-symbols-outlined text-[11px] leading-none">{{ !empty($item['has_warranty']) ? 'verified' : 'shield' }}</span>
+                                                        {{ !empty($item['has_warranty']) ? '6M Warranty' : 'Warranty' }}
+                                                    </span>
+                                                </label>
+                                            </div>
                                         </div>
                                         @else
                                         {{-- Regular Product --}}
-                                        <img src="{{ $this->getImageUrl($item['image']) }}"
+                                        <img src="{{ $item['image_url'] ?? $this->getImageUrl($item['image']) }}"
                                             onerror="this.onerror=null;this.src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSrn_80I-lMAa0pVBNmFmQ7VI6l4rr74JW-eQ&s';"
                                             class="w-8 h-8 rounded-md border border-slate-200 object-cover shrink-0">
-                                        <div class="min-w-0">
-                                            <h4 class="text-xs font-bold text-slate-700 truncate max-w-[120px]"
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="text-xs font-bold text-slate-700 truncate max-w-[130px]"
                                                 title="{{ $item['name'] }}">{{ $item['name'] }}</h4>
-                                            @if(($item['total'] / $item['quantity']) >= $warrantyThreshold)
-                                            <p class="text-[9px] text-emerald-600 font-bold italic">6-Month Warranty</p>
-                                            @endif
-                                            <p class="text-[9px] text-slate-400 font-mono">{{ $item['code'] ?? '' }}</p>
+                                            <div class="mt-1">
+                                                <label class="inline-flex items-center gap-1 cursor-pointer select-none px-1.5 py-0.5 rounded border transition-all text-[9px] font-bold {{ !empty($item['has_warranty']) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-600' }}" title="Toggle 6-Month Warranty">
+                                                    <input type="checkbox"
+                                                        wire:change="updateWarranty('{{ $cartKey }}', $event.target.checked)"
+                                                        @checked(!empty($item['has_warranty']))
+                                                        class="rounded border-slate-300 text-emerald-600 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer accent-emerald-600">
+                                                    <span class="flex items-center gap-0.5">
+                                                        <span class="material-symbols-outlined text-[11px] leading-none">{{ !empty($item['has_warranty']) ? 'verified' : 'shield' }}</span>
+                                                        {{ !empty($item['has_warranty']) ? '6M Warranty' : 'Warranty' }}
+                                                    </span>
+                                                </label>
+                                            </div>
                                         </div>
                                         @endif
                                     </div>
@@ -360,86 +494,12 @@
                         </tbody>
                     </table>
                 </div>
-
-                {{-- Left Footer: Totals --}}
-                <div class="p-4 bg-slate-50 border-t border-slate-200 bg-gradient-to-b from-slate-50/50 to-white">
-                    <div class="grid grid-cols-2 gap-4 items-end mb-4">
-                        <div class="space-y-1.5">
-                            @php
-                            $originalSubtotal = collect($cart)->sum(function ($item) {
-                            return ($item['price'] ?? 0) * ($item['quantity'] ?? 0);
-                            });
-                            $unitDiscountRs = collect($cart)->sum(function ($item) {
-                            return ($item['discount'] ?? 0) * ($item['quantity'] ?? 0);
-                            });
-                            $globalDiscountAmount = $this->additionalDiscountAmount ?? 0;
-                            $totalDiscountRs = max(0, $unitDiscountRs + $globalDiscountAmount);
-                            $totalDiscountPercent = $originalSubtotal > 0 ? (($totalDiscountRs / $originalSubtotal) * 100) : 0;
-                            @endphp
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-400 font-semibold">Subtotal (Before Discount)</span>
-                                <span class="font-bold text-slate-700">Rs.
-                                    {{ number_format($originalSubtotal, 2) }}</span>
-                            </div>
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-400 font-semibold">Unit Discount</span>
-                                <span class="font-bold text-red-500">- Rs.
-                                    {{ number_format($unitDiscountRs, 2) }}</span>
-                            </div>
-
-                            @if($globalDiscountAmount > 0)
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-400 font-semibold">Global Discount</span>
-                                <span class="font-bold text-amber-600">
-                                    - Rs. {{ number_format($globalDiscountAmount, 2) }}
-                                    @if(($additionalDiscountType ?? 'fixed') === 'percentage' && ($additionalDiscount ?? 0) > 0)
-                                    <span
-                                        class="text-slate-400 font-semibold">({{ number_format($additionalDiscount, 2) }}%)</span>
-                                    @endif
-                                </span>
-                            </div>
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-400 font-semibold">Total Discount</span>
-                                <span class="font-bold text-red-500">- Rs. {{ number_format($totalDiscountRs, 2) }}
-                                    <span
-                                        class="text-slate-400 font-semibold">({{ number_format($totalDiscountPercent, 2) }}%)</span></span>
-                            </div>
-                            @endif
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-400 font-semibold">Tax (0%)</span>
-                                <span class="font-bold text-slate-700">Rs. 0.00</span>
-                            </div>
-                        </div>
-                        <div>
-                            <button
-                                class="w-full py-2 bg-white border border-slate-200 rounded text-[10px] font-black flex items-center justify-center gap-2 hover:bg-slate-50 hover:border-[#161b97]/50 transition-all text-slate-600 shadow-sm uppercase tracking-tighter"
-                                wire:click="openSaleDiscountModal">
-                                <span class="material-symbols-outlined text-base">sell</span>
-                                APPLY GLOBAL DISCOUNT
-                            </button>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4 items-center border-t border-slate-200 pt-4">
-                        <div class="flex justify-between items-baseline">
-                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total</span>
-                            <span class="text-3xl font-black text-[#161b97] tracking-tighter">Rs.
-                                {{ number_format($grandTotal, 2) }}</span>
-                        </div>
-                        <button
-                            class="w-full bg-[#161b97] hover:bg-blue-800 text-white font-black py-3 rounded-lg flex items-center justify-center gap-2 shadow-xl shadow-blue-500/20 transition-all text-xs uppercase tracking-widest disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed group"
-                            wire:click="validateAndCreateSale" {{ count($cart) == 0 ? 'disabled' : '' }}>
-                            <span
-                                class="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">payments</span>
-                            Complete Sale
-                        </button>
-                    </div>
-                </div>
             </aside>
 
-            <!-- RIGHT SECTION: Selections & Product Grid (50%) -->
-            <section class="w-1/2 flex flex-col gap-3 overflow-hidden">
+            <!-- RIGHT SECTION: Selections & Bill Summary (30%) -->
+            <section class="w-[30%] flex flex-col gap-3 overflow-hidden">
                 {{-- Selection Box (Customer/Price) --}}
-                <div class="bg-white p-2 rounded-lg shadow-sm border border-slate-200 space-y-1.5">
+                <div class="bg-white p-2 rounded-lg shadow-sm border border-slate-200 space-y-1.5 shrink-0">
                     <div class="flex gap-2">
                         <div class="flex-1">
                             <label
@@ -486,16 +546,14 @@
                         </div>
                     </div>
 
-                    {{-- Customer Balance Information (Conditional) --}}
-                    @if($customerId && $customerId != '' && $selectedCustomer && $selectedCustomer->type != 'Walking Customer')
+                    {{-- Customer Balance Information --}}
                     <div
                         class="flex items-center justify-between px-2 py-1 bg-slate-50 border border-slate-100 rounded">
                         <span class="text-[8px] font-black text-slate-400 uppercase tracking-wider">Opening
                             Balance</span>
                         <span
-                            class="text-xs font-black text-slate-800">{{ number_format($customerOpeningBalanceDisplay, 2) }}</span>
+                            class="text-xs font-black text-slate-800">{{ number_format($customerOpeningBalanceDisplay ?? 0, 2) }}</span>
                     </div>
-                    @endif
 
                     {{-- Filter Buttons --}}
                     <div class="grid grid-cols-2 gap-2">
@@ -514,16 +572,133 @@
                     </div>
                 </div>
 
-                {{-- Product Grid Area --}}
-                <div class="flex-1 overflow-y-auto custom-scrollbar pr-1">
-                    <div class="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 pb-4">
-                        <div class="col-span-full py-32 text-center">
-                            <div
-                                class="bg-slate-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
-                                <span class="material-symbols-outlined text-5xl text-slate-200">inventory_2</span>
+                {{-- Bill Summary, Discounts & Checkout Section (Moved to Right Side) --}}
+                <div class="flex-1 bg-white rounded-lg shadow-sm border border-slate-200 p-4 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-[#161b97] text-lg">receipt_long</span>
+                                <span class="text-xs font-black text-slate-800 uppercase tracking-wider">Bill Summary</span>
                             </div>
-                            <p class="text-slate-300 font-black uppercase tracking-widest text-xs">Product list is empty</p>
+                            @if(count($cart) > 0)
+                            <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                                {{ count($cart) }} {{ count($cart) === 1 ? 'item' : 'items' }} ({{ collect($cart)->sum('quantity') }} pcs)
+                            </span>
+                            @endif
                         </div>
+
+                        {{-- Calculation Breakdown --}}
+                        <div class="space-y-2 text-xs">
+                            @php
+                            $originalSubtotal = collect($cart)->sum(function ($item) {
+                                return ($item['price'] ?? 0) * ($item['quantity'] ?? 0);
+                            });
+                            $unitDiscountRs = collect($cart)->sum(function ($item) {
+                                return ($item['discount'] ?? 0) * ($item['quantity'] ?? 0);
+                            });
+                            $globalDiscountAmount = $this->additionalDiscountAmount ?? 0;
+                            $totalDiscountRs = max(0, $unitDiscountRs + $globalDiscountAmount);
+                            $totalDiscountPercent = $originalSubtotal > 0 ? (($totalDiscountRs / $originalSubtotal) * 100) : 0;
+                            @endphp
+
+                            <div class="flex justify-between items-center py-1 border-b border-slate-50">
+                                <span class="text-slate-500 font-semibold">Subtotal (Before Discount)</span>
+                                <span class="font-bold text-slate-800 text-sm">Rs. {{ number_format($originalSubtotal, 2) }}</span>
+                            </div>
+
+                            <div class="flex justify-between items-center py-1 border-b border-slate-50">
+                                <span class="text-slate-500 font-semibold">Unit / Item Discount</span>
+                                <span class="font-bold text-red-500 pos-unit-discount">- Rs. {{ number_format($unitDiscountRs, 2) }}</span>
+                            </div>
+
+                            @if($globalDiscountAmount > 0)
+                            <div class="flex justify-between items-center py-1 border-b border-slate-50">
+                                <span class="text-slate-500 font-semibold">Global Discount</span>
+                                <span class="font-bold text-amber-600">
+                                    - Rs. {{ number_format($globalDiscountAmount, 2) }}
+                                    @if(($additionalDiscountType ?? 'fixed') === 'percentage' && ($additionalDiscount ?? 0) > 0)
+                                    <span class="text-slate-400 font-normal">({{ number_format($additionalDiscount, 2) }}%)</span>
+                                    @endif
+                                </span>
+                            </div>
+
+                            <div class="flex justify-between items-center py-1 border-b border-slate-50">
+                                <span class="text-slate-500 font-semibold">Total Discount</span>
+                                <span class="font-bold text-red-600">- Rs. {{ number_format($totalDiscountRs, 2) }} <span class="text-slate-400 font-normal">({{ number_format($totalDiscountPercent, 2) }}%)</span></span>
+                            </div>
+                            @endif
+
+                            <div class="flex justify-between items-center py-1">
+                                <span class="text-slate-500 font-semibold">Tax (0%)</span>
+                                <span class="font-bold text-slate-700">Rs. 0.00</span>
+                            </div>
+                        </div>
+
+                        {{-- Direct Global Discount Card --}}
+                        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-sm text-[#161b97]">sell</span>
+                                    Global Discount
+                                </span>
+                                <div class="inline-flex p-0.5 bg-white border border-slate-200 rounded-md text-[10px] font-black">
+                                    <button type="button"
+                                        wire:click="setDiscountType('fixed')"
+                                        class="px-2.5 py-0.5 rounded transition-all {{ $additionalDiscountType === 'fixed' ? 'bg-[#161b97] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
+                                        Rs.
+                                    </button>
+                                    <button type="button"
+                                        wire:click="setDiscountType('percentage')"
+                                        class="px-2.5 py-0.5 rounded transition-all {{ $additionalDiscountType === 'percentage' ? 'bg-[#161b97] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
+                                        %
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="relative flex items-center">
+                                <span class="absolute left-3 text-xs font-bold text-slate-400 pointer-events-none">
+                                    {{ $additionalDiscountType === 'percentage' ? '%' : 'Rs.' }}
+                                </span>
+                                <input type="number"
+                                    step="any"
+                                    min="0"
+                                    {{ $additionalDiscountType === 'percentage' ? 'max=100' : '' }}
+                                    wire:model.live.debounce.250ms="additionalDiscount"
+                                    placeholder="0"
+                                    class="w-full pl-10 pr-8 py-2 bg-white border border-slate-200 rounded-lg text-sm font-black text-slate-800 text-right focus:border-[#161b97] outline-none transition-all" />
+                                @if((float) ($additionalDiscount ?: 0) > 0)
+                                <button type="button"
+                                    wire:click="clearAdditionalDiscount"
+                                    class="absolute right-2 text-slate-300 hover:text-red-500 transition-colors p-0.5"
+                                    title="Clear discount">
+                                    <span class="material-symbols-outlined text-xs">close</span>
+                                </button>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Bottom Net Payable & Complete Sale Button --}}
+                    <div class="pt-4 border-t border-slate-200 space-y-3 mt-4">
+                        <div class="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-lg">
+                            <div>
+                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Net Payable</span>
+                                <span class="text-[10px] text-slate-500">Total amount to pay</span>
+                            </div>
+                            <span class="text-3xl font-black text-[#161b97] tracking-tighter pos-grand-total">
+                                Rs. {{ number_format($grandTotal, 2) }}
+                            </span>
+                        </div>
+
+                        <button class="w-full bg-[#161b97] hover:bg-blue-800 text-white font-black py-3.5 rounded-lg flex items-center justify-center gap-2 shadow-xl shadow-blue-500/20 transition-all text-xs uppercase tracking-widest disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed group"
+                            wire:click="validateAndCreateSale"
+                            wire:loading.attr="disabled"
+                            wire:target="validateAndCreateSale"
+                            {{ count($cart) == 0 || $isProcessing ? 'disabled' : '' }}>
+                            <span wire:loading.remove wire:target="validateAndCreateSale" class="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">payments</span>
+                            <span wire:loading wire:target="validateAndCreateSale" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            <span wire:loading.remove wire:target="validateAndCreateSale">Complete Sale</span>
+                            <span wire:loading wire:target="validateAndCreateSale">Processing...</span>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -843,20 +1018,31 @@
                 {{-- LEFT: Method + Form --}}
                 <div class="w-[45%] border-r border-slate-100 p-5 flex flex-col gap-4">
 
-                    {{-- Method Toggle --}}
+                    {{-- Method Toggle: Cash, Bank Transfer, Card Payment (No separate Due button — Due is calculated from received amount) --}}
                     <div>
                         <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Payment Method
                         </p>
                         <div class="flex rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
                             <button type="button" wire:click="$set('paymentMethod','cash')"
-                                class="flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-black uppercase transition-all {{ $paymentMethod === 'cash' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 text-xs font-black uppercase transition-all {{ $paymentMethod === 'cash' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
                                 <span class="material-symbols-outlined text-base">payments</span>
-                                Cash
+                                <span>Cash</span>
                             </button>
                             <button type="button" wire:click="$set('paymentMethod','bank_transfer')"
-                                class="flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-black uppercase transition-all border-l border-slate-200 {{ $paymentMethod === 'bank_transfer' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 text-xs font-black uppercase transition-all border-l border-slate-200 {{ $paymentMethod === 'bank_transfer' ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
                                 <span class="material-symbols-outlined text-base">account_balance</span>
-                                Bank
+                                <span>Bank</span>
+                            </button>
+                            <button type="button" wire:click="$set('paymentMethod','card')"
+                                class="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 text-xs font-black uppercase whitespace-nowrap transition-all border-l border-slate-200 {{ in_array($paymentMethod, ['card', 'online']) ? 'bg-[#161b97] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100' }}">
+                                <span class="inline-flex shrink-0 items-center" aria-label="Visa and Mastercard accepted">
+                                    <svg class="w-8 h-4 sm:w-9 sm:h-5" viewBox="0 0 40 20" role="img" aria-hidden="true">
+                                        <text x="0" y="13" font-size="8" font-weight="900" font-style="italic" fill="{{ in_array($paymentMethod, ['card', 'online']) ? '#ffffff' : '#1a1f71' }}">VISA</text>
+                                        <circle cx="28" cy="10" r="7" fill="#eb001b"/>
+                                        <circle cx="34" cy="10" r="7" fill="#f79e1b" fill-opacity=".95"/>
+                                    </svg>
+                                </span>
+                                <span>Card</span>
                             </button>
                         </div>
                     </div>
@@ -872,10 +1058,24 @@
                                 <span
                                     class="absolute left-3 text-[10px] font-black text-slate-400 pointer-events-none">Rs.</span>
                                 <input type="number"
+                                    min="0"
+                                    step="any"
                                     class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xl font-black text-slate-800 outline-none focus:border-[#161b97] transition-colors"
-                                    wire:model.live="amountReceived" x-init="$nextTick(() => $el.focus())">
+                                    wire:model.live="amountReceived"
+                                    wire:keydown.enter.prevent="completeSaleWithPaymentAndPrint"
+                                    x-init="$nextTick(() => $el.focus())">
                             </div>
+                            <p class="text-[9px] text-slate-400 mt-1">Leave empty or enter 0 to save as due.</p>
                         </div>
+                        @if(floatval($amountReceived ?: 0) < floatval($grandTotal))
+                        <div class="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                            <div class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-amber-600 text-base">pending_actions</span>
+                                <span class="text-[9px] font-black text-amber-700 uppercase tracking-widest">Remaining Balance / Due</span>
+                            </div>
+                            <span class="text-lg font-black text-amber-700">Rs. {{ number_format(max(0, floatval($grandTotal) - floatval($amountReceived ?: 0)), 2) }}</span>
+                        </div>
+                        @else
                         <div
                             class="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
                             <div class="flex items-center gap-1.5">
@@ -885,32 +1085,45 @@
                                     to Return</span>
                             </div>
                             <span class="text-lg font-black text-emerald-700">Rs.
-                                {{ number_format(max(0, ($amountReceived ?? 0) - $grandTotal), 2) }}</span>
+                                {{ number_format(max(0, floatval($amountReceived ?: 0) - floatval($grandTotal)), 2) }}</span>
                         </div>
+                        @endif
                     </div>
                     @endif
 
-                    {{-- Bank Transfer Form --}}
-                    @if($paymentMethod === 'bank_transfer')
+                    {{-- Bank Transfer / Card Form --}}
+                    @if($paymentMethod === 'bank_transfer' || in_array($paymentMethod, ['card', 'online']))
                     <div class="space-y-2.5">
                         <div>
                             <label
-                                class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Amount</label>
+                                class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">{{ in_array($paymentMethod, ['card', 'online']) ? 'Card Amount' : 'Bank Transfer Amount' }}</label>
                             <div class="relative flex items-center">
                                 <span
                                     class="absolute left-3 text-[10px] font-black text-slate-400 pointer-events-none">Rs.</span>
                                 <input type="number"
+                                    min="0"
+                                    step="any"
                                     class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xl font-black text-slate-800 outline-none focus:border-[#161b97] transition-colors"
-                                    wire:model.live="bankTransferAmount">
+                                    wire:model.live="bankTransferAmount"
+                                    wire:keydown.enter.prevent="completeSaleWithPaymentAndPrint">
                             </div>
+                            <p class="text-[9px] text-slate-400 mt-1">Leave empty or enter 0 to save as due.</p>
                         </div>
+                        @if(floatval($bankTransferAmount ?: 0) < floatval($grandTotal))
+                        <div class="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                            <div class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-amber-600 text-base">pending_actions</span>
+                                <span class="text-[9px] font-black text-amber-700 uppercase tracking-widest">Remaining Balance / Due</span>
+                            </div>
+                            <span class="text-lg font-black text-amber-700">Rs. {{ number_format(max(0, floatval($grandTotal) - floatval($bankTransferAmount ?: 0)), 2) }}</span>
+                        </div>
+                        @endif
                         <div>
                             <label
-                                class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Bank
-                                Name</label>
+                                class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">{{ in_array($paymentMethod, ['card', 'online']) ? 'Card Type' : 'Bank Name' }}</label>
                             <input type="text"
                                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-[#161b97] transition-colors"
-                                wire:model="bankTransferBankName" placeholder="e.g. Commercial Bank">
+                                wire:model="bankTransferBankName" placeholder="{{ in_array($paymentMethod, ['card', 'online']) ? 'e.g. Visa, Mastercard' : 'e.g. Commercial Bank' }}">
                         </div>
                         <div>
                             <label
@@ -977,21 +1190,24 @@
                     </div>
 
                     {{-- Method Badge --}}
+                    @php
+                        $adminModalPaid = $paymentMethod === 'cash' ? floatval($amountReceived ?: 0) : floatval($bankTransferAmount ?: 0);
+                    @endphp
                     <div class="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl">
                         <span
-                            class="material-symbols-outlined text-[#161b97] text-base">{{ $paymentMethod === 'cash' ? 'payments' : 'account_balance' }}</span>
+                            class="material-symbols-outlined text-[#161b97] text-base">{{ $paymentMethod === 'cash' ? 'payments' : (in_array($paymentMethod, ['card', 'online']) ? 'credit_card' : 'account_balance') }}</span>
                         <div class="flex-1">
                             <p class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Paying via</p>
                             <p class="text-xs font-black text-slate-700">
-                                {{ $paymentMethod === 'cash' ? 'Cash Payment' : 'Bank Transfer' }}
+                                {{ $paymentMethod === 'cash' ? 'Cash Payment' : (in_array($paymentMethod, ['card', 'online']) ? 'Card Payment' : 'Bank Transfer') }}
                             </p>
                         </div>
-                        @if($paymentMethod === 'cash' && ($amountReceived ?? 0) >= $grandTotal)
-                        <span
-                            class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
-                        @elseif($paymentMethod === 'bank_transfer' && $bankTransferAmount >= $grandTotal)
-                        <span
-                            class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
+                        @if($adminModalPaid >= floatval($grandTotal))
+                        <span class="text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Ready</span>
+                        @elseif($adminModalPaid > 0)
+                        <span class="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Partial / Due</span>
+                        @else
+                        <span class="text-[9px] font-black text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">Full Due</span>
                         @endif
                     </div>
 
@@ -1001,10 +1217,16 @@
                             class="flex-1 py-3 bg-white border-2 border-slate-200 text-slate-500 font-black rounded-xl uppercase tracking-wider hover:bg-slate-50 transition-all text-xs"
                             wire:click="closePaymentModal">Cancel</button>
                         <button
-                            class="flex-[2] py-3 bg-[#161b97] hover:bg-yellow-600 text-white font-black rounded-xl uppercase tracking-wider shadow-lg shadow-yellow-500/20 text-xs flex items-center justify-center gap-2 transition-all"
-                            wire:click="completeSaleWithPaymentAndPrint">
-                            <span class="material-symbols-outlined text-base">print_connect</span>
-                            Process & Print
+                            type="button"
+                            class="flex-[2] py-3 bg-[#161b97] hover:bg-yellow-600 text-white font-black rounded-xl uppercase tracking-wider shadow-lg shadow-yellow-500/20 text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            wire:click="completeSaleWithPaymentAndPrint"
+                            wire:loading.attr="disabled"
+                            wire:target="completeSaleWithPaymentAndPrint,createSale"
+                            {{ $isProcessing ? 'disabled' : '' }}>
+                            <span wire:loading.remove wire:target="completeSaleWithPaymentAndPrint,createSale" class="material-symbols-outlined text-base">print_connect</span>
+                            <span wire:loading wire:target="completeSaleWithPaymentAndPrint,createSale" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            <span wire:loading.remove wire:target="completeSaleWithPaymentAndPrint,createSale">Process & Print</span>
+                            <span wire:loading wire:target="completeSaleWithPaymentAndPrint,createSale">Processing...</span>
                         </button>
                     </div>
                 </div>
@@ -1055,9 +1277,10 @@
                         <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 3px;">
                             {{ config('shop.branch', 'VAVUNIYA BRANCH') }}
                         </div>
-                        <div style="font-size: 11px;">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</div>
+                        <div style="font-size: 11px;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
                         <div style="font-size: 11px;">Tel: {{ config('shop.phone', '0761919650') }}</div>
-                        <div style="font-size: 11px;">Hotline: {{ config('shop.hotline', '021 222 85 89') }}</div>
+                        <div style="font-size: 11px;">Hotline: {{ config('shop.hotline', '0242223878') }}</div>
+                        <div style="font-size: 11px;">Email: {{ config('shop.email', 'info@jaffnagold.com') }}</div>
                     </div>
 
                     <div style="border-bottom: 1px dashed #000; margin: 8px 0;"></div>
@@ -1210,11 +1433,16 @@
                         @foreach($createdSale->payments as $payment)
                         <div style="display: flex; margin-bottom: 2px;">
                             <span style="width: 110px;">Payment Method</span>
-                            <span>: {{ strtoupper(str_replace('_', ' ', $payment->payment_method)) }}</span>
+                            <span>: {{ in_array(strtolower($payment->payment_method ?? ''), ['online', 'card']) ? 'CARD' : strtoupper(str_replace('_', ' ', $payment->payment_method)) }}</span>
                         </div>
                         @endforeach
                         @else
-                        @if($createdSale->payment_type == 'full')
+                        @if($createdSale->due_amount > 0 && $createdSale->payments->count() == 0)
+                        <div style="display: flex;">
+                            <span style="width: 110px;">Payment Method</span>
+                            <span>: DUE</span>
+                        </div>
+                        @elseif($createdSale->payment_type == 'full')
                         <div style="display: flex;">
                             <span style="width: 110px;">Payment Method</span>
                             <span>: CASH</span>
@@ -1222,7 +1450,7 @@
                         @else
                         <div style="display: flex;">
                             <span style="width: 110px;">Payment Method</span>
-                            <span>: ONLINE TRANSFER</span>
+                            <span>: CARD</span>
                         </div>
                         @endif
                         @endif
@@ -1392,116 +1620,34 @@
             document.addEventListener('keydown', (e) => {
                 if (e.ctrlKey && e.key === 'Enter') {
                     e.preventDefault();
-                    if (@json(count($cart)) > 0) {
+                    if (@json(count($cart)) > 0 && !@this.isProcessing) {
                         @this.validateAndCreateSale();
                     }
                 }
                 if (e.key === 'F10') {
                     e.preventDefault();
-                    @this.validateAndCreateSale();
+                    if (@json(count($cart)) > 0 && !@this.isProcessing) {
+                        @this.validateAndCreateSale();
+                    }
                 }
             });
         });
 
-        // Print Invoice Function - Optimized for 80mm Thermal Printer
-        function printInvoice() {
-            console.log('=== Print Invoice Function Called ===');
-
+        // Direct Silent Print Invoice Function - QZ Tray 80mm Thermal Printer (No Popup Window / No Printer Dialog)
+        function printInvoice(saleId) {
+            if (saleId && typeof window.directPrintSaleThermal === 'function') {
+                window.directPrintSaleThermal(saleId);
+                return;
+            }
             const printEl = document.getElementById('printableInvoice');
-            if (!printEl) {
-                console.error('ERROR: Printable invoice element not found');
-                setTimeout(function() {
-                    const retryEl = document.getElementById('printableInvoice');
-                    if (retryEl) {
-                        printInvoice();
-                    } else {
-                        alert('Invoice not ready for printing.');
-                    }
-                }, 1000);
+            if (printEl && typeof window.directPrintDomElement === 'function') {
+                window.directPrintDomElement(printEl);
                 return;
             }
-
-            // Get the receipt container
-            const receiptContainer = printEl.querySelector('.receipt-container');
-            if (!receiptContainer) {
-                console.error('ERROR: Receipt container not found');
-                alert('Invoice content not ready. Please try again.');
-                return;
+            const latestId = @json($lastSaleId ?? null);
+            if (latestId && typeof window.directPrintSaleThermal === 'function') {
+                window.directPrintSaleThermal(latestId);
             }
-
-            // Clone the content
-            let content = receiptContainer.cloneNode(true);
-            let htmlContent = content.outerHTML;
-
-            // Open a new window with minimal size for thermal receipt
-            const printWindow = window.open('', '_blank', 'width=350,height=600');
-
-            if (!printWindow) {
-                alert('Popup blocked. Please allow pop-ups for this site.');
-                return;
-            }
-
-            // Complete HTML document with styles optimized for 80mm thermal printer
-            const fullHtml = `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <meta charset="utf-8">
-                <title>Receipt - Jaffna Gold</title>
-                <style>
-                    @page { 
-                        size: 80mm auto; 
-                        margin: 0mm; 
-                    }
-                    * {
-                        box-sizing: border-box;
-                        -webkit-print-color-adjust: exact;
-                        print-color-adjust: exact;
-                    }
-                    html {
-                        margin: 0;
-                        padding: 0;
-                    }
-                    body {
-                        margin: 0;
-                        padding: 0;
-                        width: 80mm;
-                        background: #fff;
-                        font-family: Arial, sans-serif; 
-                        font-size: 11px;
-                        color: #000;
-                        font-weight: bold;
-                    }
-                    .receipt-container {
-                        width: 80mm;
-                        margin: 0;
-                        padding: 3mm;
-                        box-sizing: border-box;
-                    }
-                    @media print {
-                        html, body { margin: 0; padding: 0; width: 80mm; }
-                        .no-print { display: none; }
-                    }
-                </style>
-            </head>
-            <body>
-                ${htmlContent}
-                <script>
-                    window.onload = function() {
-                        setTimeout(function() {
-                            window.print();
-                            window.onafterprint = function() { window.close(); };
-                        }, 500);
-                    };
-                <\/script>
-            </body>
-            </html>
-        `;
-
-            printWindow.document.open();
-            printWindow.document.write(fullHtml);
-            printWindow.document.close();
-            printWindow.focus();
         }
 
         // Make printInvoice available globally

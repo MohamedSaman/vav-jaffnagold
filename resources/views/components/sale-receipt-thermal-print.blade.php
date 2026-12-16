@@ -74,9 +74,10 @@
             <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 3px;">
                 {{ config('shop.branch', 'VAVUNIYA BRANCH') }}
             </div>
-            <div style="font-size: 11px; font-weight: 700;">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</div>
+            <div style="font-size: 11px; font-weight: 700;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
             <div style="font-size: 11px; font-weight: 700;">Tel: {{ config('shop.phone', '0761919650') }}</div>
-            <div style="font-size: 11px; font-weight: 700;">Hotline: {{ config('shop.hotline', '021 222 85 89') }}</div>
+            <div style="font-size: 11px; font-weight: 700;">Hotline: {{ config('shop.hotline', '0242223878') }}</div>
+            <div style="font-size: 11px; font-weight: 700;">Email: {{ config('shop.email', 'info@jaffnagold.com') }}</div>
         </div>
 
         <div style="border-bottom: 1px dashed #000000; margin: 8px 0;"></div>
@@ -229,11 +230,16 @@
             @foreach($sale->payments as $payment)
             <div style="display: flex; margin-bottom: 2px;">
                 <span style="width: 110px;">Payment Method</span>
-                <span>: {{ strtoupper(str_replace('_', ' ', $payment->payment_method)) }}</span>
+                <span>: {{ in_array(strtolower($payment->payment_method ?? ''), ['online', 'card']) ? 'CARD' : strtoupper(str_replace('_', ' ', $payment->payment_method)) }}</span>
             </div>
             @endforeach
             @else
-            @if($sale->payment_type == 'full' && ($sale->payments->count() == 0 || $sale->payments->first()->payment_method == 'cash'))
+            @if($sale->due_amount > 0 && $sale->payments->count() == 0)
+            <div style="display: flex;">
+                <span style="width: 110px;">Payment Method</span>
+                <span>: DUE</span>
+            </div>
+            @elseif($sale->payment_type == 'full' && ($sale->payments->count() == 0 || $sale->payments->first()->payment_method == 'cash'))
             <div style="display: flex;">
                 <span style="width: 110px;">Payment Method</span>
                 <span>: CASH</span>
@@ -241,7 +247,7 @@
             @else
             <div style="display: flex;">
                 <span style="width: 110px;">Payment Method</span>
-                <span>: ONLINE TRANSFER</span>
+                <span>: CARD</span>
             </div>
             @endif
             @endif
@@ -250,7 +256,7 @@
 
         {{-- Receipt Barcode (Vector SVG Code 128) --}}
         <div style="display: flex; justify-content: center; margin: 8px 0;">
-            <svg id="barcode" class="barcode-element" style="max-width: 100%;"></svg>
+            <svg id="barcode" class="barcode-element" data-barcode-value="{{ $sale->invoice_number ?? $sale->sale_id }}" style="max-width: 100%;"></svg>
         </div>
 
         <!-- Footer -->

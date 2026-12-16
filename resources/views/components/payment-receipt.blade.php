@@ -103,7 +103,8 @@
             <div class="company-info">
                 <h2>{{ config('shop.name', 'JAFFNA GOLD COVERING') }}</h2>
                 <div style="font-size: 13px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase;">{{ config('shop.branch', 'VAVUNIYA BRANCH') }}</div>
-                <div><strong>Hotline:</strong> {{ config('shop.hotline', '021 222 85 89') }} | <strong>Tel:</strong> {{ config('shop.phone', '0761919650') }}</div>
+                <div>{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
+                <div><strong>Hotline:</strong> {{ config('shop.hotline', '0242223878') }} | <strong>Tel:</strong> {{ config('shop.phone', '0761919650') }} | <strong>Email:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</div>
             </div>
             <div class="receipt-title">PAYMENT RECEIPT</div>
         </div>
@@ -118,7 +119,7 @@
                         <strong>Generated On:</strong> {{ now()->format('d-m-Y H:i') }}
                     </td>
                     <td width="50%">
-                        <strong>Payment Method:</strong> {{ strtoupper($payment->payment_method) }}<br>
+                        <strong>Payment Method:</strong> {{ in_array(strtolower($payment->payment_method ?? ''), ['online', 'card']) ? 'CARD' : strtoupper(str_replace('_', ' ', $payment->payment_method)) }}<br>
                         <strong>Status:</strong> 
                         <span class="status-{{ $payment->status }}">{{ strtoupper($payment->status) }}</span><br>
                         @if($payment->payment_reference)
@@ -246,7 +247,7 @@
         <div class="footer">
             <p>This is a computer-generated receipt. No signature required.</p>
             <p>Thank you for your payment!</p>
-            <p><strong>Hotline:</strong> 021 222 85 89</p>
+            <p><strong>Hotline:</strong> {{ config('shop.hotline', '0242223878') }} | <strong>Email:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
             <p>Generated on: {{ now()->format('d-m-Y H:i:s') }}</p>
         </div>
     </div>

@@ -1195,9 +1195,9 @@ class GoldPlating extends Component
             $name = trim($this->smsOrder->customer_name ?: 'Valued Customer');
             $code = $this->smsOrder->order_code;
             $branchName = config('shop.branch', 'Vavuniya Branch');
-            $shopAddress = config('shop.address', '2nd Cross Street, Vavuniya');
+            $shopAddress = config('shop.address', 'No.51, Tharmalingam Road, Vavuniya');
             $shopPhone = config('shop.phone', '0761919650');
-            $shopHotline = config('shop.hotline', '021 222 85 89');
+            $shopHotline = config('shop.hotline', '0242223878');
             $this->smsMessageText = "URGENT REMINDER: Dear {$name}, your jewelry service order #{$code} is READY for delivery. Please collect your item(s) within 7 days. Jaffna Gold ({$branchName}), {$shopAddress}. Tel: {$shopPhone} / {$shopHotline}.";
         } else {
             $this->smsMessageText = SmsService::formatGoldPlatingReadyMessage($this->smsOrder);
@@ -1274,7 +1274,11 @@ JS);
         $result = SmsService::sendSms($phone, $message);
 
         if ($result['success'] ?? false) {
-            $order->update(['ready_sms_sent_at' => now()]);
+            try {
+                $order->update(['ready_sms_sent_at' => now()]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('[GoldPlating] Could not record ready_sms_sent_at: '.$e->getMessage());
+            }
             $sentPhone = $phone;
             $this->closeSmsModal();
             session()->flash('success', "SMS notification sent to {$sentPhone} successfully!");
@@ -1319,7 +1323,11 @@ JS);
         $result = SmsService::sendSms($phone, $message, true);
 
         if ($result['success'] ?? false) {
-            $order->update(['ready_sms_sent_at' => now()]);
+            try {
+                $order->update(['ready_sms_sent_at' => now()]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('[GoldPlating] Could not record ready_sms_sent_at: '.$e->getMessage());
+            }
             $sentPhone = $phone;
             $this->closeSmsModal();
             session()->flash('success', "SMS notification sent to {$sentPhone} successfully! (Double charge applied)");

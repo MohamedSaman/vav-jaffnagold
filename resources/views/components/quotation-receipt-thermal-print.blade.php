@@ -74,9 +74,10 @@
             <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 3px;">
                 {{ config('shop.branch', 'VAVUNIYA BRANCH') }}
             </div>
-            <div style="font-size: 11px; font-weight: 700;">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</div>
+            <div style="font-size: 11px; font-weight: 700;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
             <div style="font-size: 11px; font-weight: 700;">Tel: {{ config('shop.phone', '0761919650') }}</div>
-            <div style="font-size: 11px; font-weight: 700;">Hotline: {{ config('shop.hotline', '021 222 85 89') }}</div>
+            <div style="font-size: 11px; font-weight: 700;">Hotline: {{ config('shop.hotline', '0242223878') }}</div>
+            <div style="font-size: 11px; font-weight: 700;">Email: {{ config('shop.email', 'info@jaffnagold.com') }}</div>
         </div>
 
         <div style="border-bottom: 1px dashed #000000; margin: 8px 0;"></div>

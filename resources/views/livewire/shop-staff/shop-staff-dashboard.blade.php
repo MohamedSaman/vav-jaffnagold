@@ -394,14 +394,14 @@
                                             Rs. {{ number_format($summaryData['cashSale'], 2) }}
                                         </td>
                                     </tr>
-                                    {{-- Online Sales --}}
+                                    {{-- Card Sales --}}
                                     <tr>
                                         <td class="ps-3 py-2.5">
                                             <div class="d-flex align-items-center gap-2">
                                                 <i class="bi bi-phone text-primary fs-5"></i>
                                                 <div>
-                                                    <span class="fw-600 text-dark">Online Sales</span>
-                                                    <span class="text-muted d-block small">Card/Online payments for sales</span>
+                                                    <span class="fw-600 text-dark">Card Sales</span>
+                                                    <span class="text-muted d-block small">Card payments for sales</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -439,14 +439,14 @@
                                             Rs. {{ number_format($summaryData['receivedDueCash'], 2) }}
                                         </td>
                                     </tr>
-                                    {{-- Received Due (Online) --}}
+                                    {{-- Received Due (Card) --}}
                                     <tr>
                                         <td class="ps-3 py-2.5">
                                             <div class="d-flex align-items-center gap-2">
                                                 <i class="bi bi-journal-check text-primary fs-5"></i>
                                                 <div>
-                                                    <span class="fw-600 text-dark">Received Due (Online)</span>
-                                                    <span class="text-muted d-block small">Past customer dues paid online</span>
+                                                    <span class="fw-600 text-dark">Received Due (Card)</span>
+                                                    <span class="text-muted d-block small">Past customer dues paid by card</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -490,8 +490,8 @@
                                             <div class="d-flex align-items-center gap-2">
                                                 <i class="bi bi-gem text-primary fs-5"></i>
                                                 <div>
-                                                    <span class="fw-600 text-dark">Gold Plating / Services (Online)</span>
-                                                    <span class="text-muted d-block small">Service payments collected online</span>
+                                                    <span class="fw-600 text-dark">Gold Plating / Services (Card)</span>
+                                                    <span class="text-muted d-block small">Service payments collected by card</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -577,13 +577,13 @@
                               "💰 *Opening Balance:* Rs. " . number_format($summaryData['openingBalance'], 2) . "\n\n" .
                               "📥 *INCOMES*\n" .
                               "   💵 Cash Sales: Rs. " . number_format($summaryData['cashSale'], 2) . "\n" .
-                              "   📱 Online Sales: Rs. " . number_format($summaryData['onlineSale'], 2) . "\n" .
+                              "   📱 Card Sales: Rs. " . number_format($summaryData['onlineSale'], 2) . "\n" .
                               "   🏦 Bank Sales: Rs. " . number_format($summaryData['bankSale'], 2) . "\n" .
                               "   💳 Received Dues (Cash): Rs. " . number_format($summaryData['receivedDueCash'], 2) . "\n" .
-                              "   💳 Received Dues (Online): Rs. " . number_format($summaryData['receivedDueOnline'], 2) . "\n" .
+                              "   💳 Received Dues (Card): Rs. " . number_format($summaryData['receivedDueOnline'], 2) . "\n" .
                               "   💳 Received Dues (Bank): Rs. " . number_format($summaryData['receivedDueBank'], 2) . "\n" .
                               ((($summaryData['platingCash'] ?? 0) > 0) ? ("   ✨ Plating Services (Cash): Rs. " . number_format($summaryData['platingCash'], 2) . "\n") : "") .
-                              ((($summaryData['platingOnline'] ?? 0) > 0) ? ("   💳 Plating Services (Online): Rs. " . number_format($summaryData['platingOnline'], 2) . "\n") : "") .
+                              ((($summaryData['platingOnline'] ?? 0) > 0) ? ("   💳 Plating Services (Card): Rs. " . number_format($summaryData['platingOnline'], 2) . "\n") : "") .
                               "   ➕ *Total Income (with Opening Balance):* Rs. " . number_format($summaryData['totalIncomeWithOpening'], 2) . "\n\n" .
                               "📤 *EXPENSES*\n" .
                               "   💸 Staff Expenses: Rs. " . number_format($summaryData['todayExpenses'], 2) . "\n" .

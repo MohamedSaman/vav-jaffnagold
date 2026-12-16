@@ -100,6 +100,12 @@ class FastProductCreate extends Component
         $serverDraft = session('fast_product_stage_draft');
         if (!empty($serverDraft) && !empty($serverDraft['items'])) {
             $this->items = $serverDraft['items'];
+            // Sort draft items by excel_order_no / item_no ascending
+            usort($this->items, function ($a, $b) {
+                $aNo = intval($a['excel_order_no'] ?? ($a['item_no'] ?? 0));
+                $bNo = intval($b['excel_order_no'] ?? ($b['item_no'] ?? 0));
+                return $aNo <=> $bNo;
+            });
             if (isset($serverDraft['selectedCategoryId'])) $this->selectedCategoryId = $serverDraft['selectedCategoryId'];
             if (isset($serverDraft['selectedItemName'])) $this->selectedItemName = $serverDraft['selectedItemName'];
             if (isset($serverDraft['selectedSupplierId'])) $this->selectedSupplierId = $serverDraft['selectedSupplierId'];
@@ -111,6 +117,10 @@ class FastProductCreate extends Component
             if (isset($serverDraft['quickSize'])) $this->quickSize = $serverDraft['quickSize'];
             if (!empty($serverDraft['purchasingNumber'])) $this->purchasingNumber = $serverDraft['purchasingNumber'];
             $this->isSaved = false;
+
+            // Ensure restored supplier actually exists in DB
+            $this->selectedSupplierId = $this->resolveValidSupplierId($this->selectedSupplierId);
+            $this->importSupplierId = $this->resolveValidSupplierId($this->importSupplierId);
         }
 
         $categoryQuery = request()->query('category_id');
@@ -169,7 +179,10 @@ class FastProductCreate extends Component
         $order = PurchaseOrder::with([
             'supplier',
             'items' => function($q) {
-                $q->with(['product.price', 'product.stock', 'product.category', 'variant']);
+                $q->orderBy('excel_order_no', 'asc')
+                  ->orderBy('sort_order', 'asc')
+                  ->orderBy('id', 'asc')
+                  ->with(['product.price', 'product.stock', 'product.category', 'variant']);
             }
         ])->find($orderId);
 
@@ -193,7 +206,7 @@ class FastProductCreate extends Component
         $this->items = [];
         $hasAnySize = false;
 
-        foreach ($order->items as $item) {
+        foreach ($order->items as $idx => $item) {
             $product = $item->product;
             $qty = floatval($item->quantity);
             $recQty = floatval($item->received_quantity);
@@ -209,8 +222,14 @@ class FastProductCreate extends Component
                 $hasAnySize = true;
             }
 
+            $itemNo = (!empty($item->excel_order_no) && intval($item->excel_order_no) > 0)
+                ? intval($item->excel_order_no)
+                : ((!empty($item->sort_order) && intval($item->sort_order) > 0) ? intval($item->sort_order) : ($idx + 1));
+
             $this->items[] = [
                 'temp_id' => Str::uuid()->toString(),
+                'item_no' => $itemNo,
+                'excel_order_no' => $item->excel_order_no ?? $itemNo,
                 'po_item_id' => $item->id,
                 'saved_product_id' => $item->product_id,
                 'name' => $product->name ?? 'Jewelry Item',
@@ -296,8 +315,34 @@ class FastProductCreate extends Component
             ]
         );
         $this->defaultSupplierId = $supplier->id;
-        $this->selectedSupplierId = $supplier->id;
-        $this->importSupplierId = $supplier->id;
+        $this->selectedSupplierId = $this->resolveValidSupplierId($this->selectedSupplierId);
+        $this->importSupplierId = $this->resolveValidSupplierId($this->importSupplierId);
+    }
+
+    public function resolveValidSupplierId($candidateId = null): int
+    {
+        $candidate = $candidateId ?: $this->selectedSupplierId ?: $this->defaultSupplierId;
+
+        if ($candidate && ProductSupplier::where('id', $candidate)->exists()) {
+            return (int) $candidate;
+        }
+
+        $fallback = ProductSupplier::where('status', 'active')->first()
+            ?? ProductSupplier::first()
+            ?? ProductSupplier::firstOrCreate(
+                ['name' => 'Default Supplier'],
+                [
+                    'phone' => '0000000000',
+                    'email' => 'default@supplier.com',
+                    'address' => 'Default Address',
+                    'status' => 'active'
+                ]
+            );
+
+        $this->defaultSupplierId = $fallback->id;
+        $this->selectedSupplierId = $fallback->id;
+
+        return (int) $fallback->id;
     }
 
     public function updatedSelectedSupplierId($value)
@@ -326,7 +371,7 @@ class FastProductCreate extends Component
 
     public function updatedExcelFile()
     {
-        if ($this->excelFile) {
+        if ($this->excelFile && !$this->isEditingOrder) {
             try {
                 $originalName = $this->excelFile->getClientOriginalName();
                 $fileBaseName = trim(pathinfo($originalName, PATHINFO_FILENAME));
@@ -480,6 +525,23 @@ class FastProductCreate extends Component
         return is_numeric($cleaned) ? floatval($cleaned) : 0.0;
     }
 
+    private function getNextItemNo(): int
+    {
+        $maxItemNo = count($this->items);
+        foreach ($this->items as $existingItem) {
+            if (!empty($existingItem['item_no']) && intval($existingItem['item_no']) > $maxItemNo) {
+                $maxItemNo = intval($existingItem['item_no']);
+            }
+        }
+        if ($this->isEditingOrder && $this->editingOrderId) {
+            $dbMax = intval(PurchaseOrderItem::where('order_id', $this->editingOrderId)->max('sort_order'));
+            if ($dbMax > $maxItemNo) {
+                $maxItemNo = $dbMax;
+            }
+        }
+        return $maxItemNo + 1;
+    }
+
     /**
      * Add single item to batch from rapid keyboard inputs
      */
@@ -503,9 +565,12 @@ class FastProductCreate extends Component
         $uniqueCode = 'PROD-' . strtoupper(Str::random(6));
 
         $size = trim((string)$this->quickSize);
+        $nextItemNo = $this->getNextItemNo();
 
-        array_unshift($this->items, [
+        $this->items[] = [
             'temp_id' => Str::uuid()->toString(),
+            'item_no' => $nextItemNo,
+            'excel_order_no' => $nextItemNo,
             'name' => $itemName,
             'code' => $uniqueCode,
             'size' => !empty($size) ? $size : null,
@@ -518,7 +583,7 @@ class FastProductCreate extends Component
             'is_printed' => false,
             'is_saved' => false,
             'saved_product_id' => null,
-        ]);
+        ];
 
         // Reset inputs and refocus cost input (preserve quickSize for sticky behavior!)
         $this->quickCost = '';
@@ -718,7 +783,7 @@ class FastProductCreate extends Component
             DB::beginTransaction();
 
             $orderDate = $this->purchaseDate ?: date('Y-m-d');
-            $supplierId = $this->selectedSupplierId ?: $this->defaultSupplierId;
+            $supplierId = $this->resolveValidSupplierId();
 
             // Ensure unique SKU/Code
             $productCode = !empty($item['code']) ? trim($item['code']) : ('PROD-' . strtoupper(Str::random(8)));
@@ -826,8 +891,17 @@ class FastProductCreate extends Component
             $this->isEditingOrder = true;
             $this->purchasingNumber = $purchaseOrder->order_code;
 
+            $sortOrder = isset($item['item_no']) && intval($item['item_no']) > 0
+                ? intval($item['item_no'])
+                : ($index + 1);
+            $excelOrderNo = isset($item['excel_order_no']) && intval($item['excel_order_no']) > 0
+                ? intval($item['excel_order_no'])
+                : $sortOrder;
+
             $poItem = PurchaseOrderItem::create([
                 'order_id' => $purchaseOrder->id,
+                'sort_order' => $sortOrder,
+                'excel_order_no' => $excelOrderNo,
                 'product_id' => $product->id,
                 'variant_id' => null,
                 'variant_value' => null,
@@ -1172,7 +1246,13 @@ class FastProductCreate extends Component
 
     public function downloadMissedProductsExcel()
     {
-        $missedItems = array_values(array_filter($this->items, fn($i) => ($i['receive_status'] ?? 'received') === 'notreceived'));
+        $missedItems = [];
+        foreach ($this->items as $idx => $item) {
+            if (($item['receive_status'] ?? 'received') === 'notreceived') {
+                $item['_product_no'] = $item['item_no'] ?? ($idx + 1);
+                $missedItems[] = $item;
+            }
+        }
         if (empty($missedItems)) {
             $this->errorMessage = 'No missed / unreceived products in the current batch.';
             return;
@@ -1193,7 +1273,7 @@ class FastProductCreate extends Component
                 $qty = intval($item['quantity'] ?? 1);
                 $cost = floatval($item['entered_cost'] ?? ($item['cost_price'] ?? 0));
                 $rows[] = [
-                    $idx + 1,
+                    $item['_product_no'] ?? ($idx + 1),
                     $item['name'] ?? 'Item',
                     $item['code'] ?? '',
                     $item['size'] ?? '',
@@ -1212,6 +1292,331 @@ class FastProductCreate extends Component
         ]);
     }
 
+    /**
+     * Download the full active purchasing list / batch as Excel (.xlsx)
+     */
+    public function downloadPurchasingListExcel()
+    {
+        if (empty($this->items)) {
+            $this->errorMessage = 'No products in the current purchasing list.';
+            return;
+        }
+
+        // If editing an existing saved order, we can also use the order's export
+        if ($this->isEditingOrder && $this->editingOrderId) {
+            try {
+                return app(\App\Http\Controllers\PurchaseOrderExportController::class)->exportExcel($this->editingOrderId);
+            } catch (\Throwable $e) {
+                Log::warning('FastProductCreate downloadPurchasingListExcel fallback to live items: ' . $e->getMessage());
+            }
+        }
+
+        $batchCode = trim((string)$this->purchasingNumber) ?: 'Purchasing_List';
+        $safeBatchCode = preg_replace('/[^A-Za-z0-9_-]/', '_', $batchCode);
+        $supplier = $this->selectedSupplierId ? ProductSupplier::find($this->selectedSupplierId) : null;
+        $supplierName = $supplier ? $supplier->name : 'N/A';
+        $fileName = 'Purchasing_List_' . $safeBatchCode . '_' . date('Ymd_His') . '.xlsx';
+
+        $itemsSnapshot = $this->items;
+        $costMultiplier = floatval($this->costMultiplier ?: 1);
+        $sellingMultiplier = floatval($this->sellingMultiplier ?: 0);
+        $purchaseDateStr = $this->purchaseDate ? date('M d, Y', strtotime($this->purchaseDate)) : date('M d, Y');
+
+        return response()->streamDownload(function () use ($itemsSnapshot, $batchCode, $safeBatchCode, $supplierName, $costMultiplier, $sellingMultiplier, $purchaseDateStr) {
+            $prevErrorReporting = error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED & ~E_NOTICE);
+            if (ob_get_length()) {
+                ob_clean();
+            }
+
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $spreadsheet->getProperties()
+                ->setCreator('Jaffna Gold POS')
+                ->setTitle('Purchasing List ' . $batchCode);
+
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheetTitle = substr(preg_replace('/[^A-Za-z0-9_-]/', '', $batchCode), 0, 28) ?: 'Batch';
+            $sheet->setTitle($sheetTitle);
+            $sheet->setShowGridLines(true);
+
+            // Title
+            $sheet->setCellValue('A1', 'JAFFNA GOLD POS - PURCHASING LIST');
+            $sheet->mergeCells('A1:M1');
+            $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF1E3A8A'));
+
+            // Subtitle
+            $sheet->setCellValue('A2', "Batch / Purchasing Number: {$batchCode}  |  Supplier: {$supplierName}  |  Date: {$purchaseDateStr}  |  Cost Rate: {$costMultiplier}x  |  Sell Rate: {$sellingMultiplier}x");
+            $sheet->mergeCells('A2:M2');
+            $sheet->getStyle('A2')->getFont()->setSize(10)->setItalic(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF4B5563'));
+
+            // Header row
+            $headerRow = 4;
+            $headers = [
+                '#',
+                'Code / SKU',
+                'Product Name',
+                'Size',
+                'Barcode',
+                'Status',
+                'Quantity',
+                'Supplier Cost (Rs.)',
+                'System Cost (Rs.)',
+                'Selling Price (Rs.)',
+                'Total Supplier (Rs.)',
+                'Total System (Rs.)',
+                'Total Selling (Rs.)',
+            ];
+            $colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'];
+            foreach ($headers as $colIdx => $hText) {
+                $sheet->setCellValue($colLetters[$colIdx] . $headerRow, $hText);
+            }
+
+            $headerRange = "A{$headerRow}:M{$headerRow}";
+            $sheet->getStyle($headerRange)->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+                'fill' => [
+                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => '1E293B'],
+                ],
+                'alignment' => [
+                    'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                    'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                ],
+            ]);
+            $sheet->getRowDimension($headerRow)->setRowHeight(26);
+
+            $currentRow = 5;
+            $sumQty = 0;
+            $sumSupplier = 0;
+            $sumSystem = 0;
+            $sumSelling = 0;
+
+            foreach ($itemsSnapshot as $idx => $item) {
+                $qty = floatval($item['quantity'] ?? 1);
+                $supplierCost = floatval($item['entered_cost'] ?? 0);
+                $systemCost = floatval($item['cost_price'] ?? 0);
+                $sellingPrice = floatval($item['selling_price'] ?? 0);
+
+                $totSupplier = $supplierCost * $qty;
+                $totSystem = $systemCost * $qty;
+                $totSelling = $sellingPrice * $qty;
+
+                $sumQty += $qty;
+                $sumSupplier += $totSupplier;
+                $sumSystem += $totSystem;
+                $sumSelling += $totSelling;
+
+                $receiveStatus = ($item['receive_status'] ?? 'received') === 'notreceived' ? 'Missed' : 'Received';
+
+                $sheet->setCellValue('A' . $currentRow, $item['item_no'] ?? ($idx + 1));
+                $sheet->setCellValueExplicit('B' . $currentRow, $item['code'] ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValue('C' . $currentRow, $item['name'] ?? 'Item');
+                $sheet->setCellValue('D' . $currentRow, $item['size'] ?? '');
+                $sheet->setCellValueExplicit('E' . $currentRow, $item['barcode'] ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValue('F' . $currentRow, $receiveStatus);
+                $sheet->setCellValue('G' . $currentRow, $qty);
+                $sheet->setCellValue('H' . $currentRow, $supplierCost);
+                $sheet->setCellValue('I' . $currentRow, $systemCost);
+                $sheet->setCellValue('J' . $currentRow, $sellingPrice);
+                $sheet->setCellValue('K' . $currentRow, $totSupplier);
+                $sheet->setCellValue('L' . $currentRow, $totSystem);
+                $sheet->setCellValue('M' . $currentRow, $totSelling);
+
+                if ($currentRow % 2 === 0) {
+                    $sheet->getStyle("A{$currentRow}:M{$currentRow}")->getFill()
+                        ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                        ->getStartColor()->setRGB('F8FAFC');
+                }
+
+                $currentRow++;
+            }
+
+            $lastDataRow = $currentRow - 1;
+
+            if ($lastDataRow >= 5) {
+                $sheet->getStyle("A5:A{$lastDataRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("B5:B{$lastDataRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("C5:C{$lastDataRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT);
+                $sheet->getStyle("D5:F{$lastDataRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("G5:G{$lastDataRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("H5:M{$lastDataRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+
+                $sheet->getStyle("G5:G{$lastDataRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet->getStyle("H5:M{$lastDataRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+
+                $sheet->getStyle("A4:M{$lastDataRow}")->getBorders()->getAllBorders()->applyFromArray([
+                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    'color' => ['rgb' => 'CBD5E1'],
+                ]);
+            }
+
+            // Totals Row
+            $totalRow = $currentRow;
+            $sheet->setCellValue('A' . $totalRow, 'TOTAL');
+            $sheet->mergeCells("A{$totalRow}:F{$totalRow}");
+            $sheet->setCellValue('G' . $totalRow, "=SUM(G5:G{$lastDataRow})");
+            $sheet->setCellValue('H' . $totalRow, '');
+            $sheet->setCellValue('I' . $totalRow, '');
+            $sheet->setCellValue('J' . $totalRow, '');
+            $sheet->setCellValue('K' . $totalRow, "=SUM(K5:K{$lastDataRow})");
+            $sheet->setCellValue('L' . $totalRow, "=SUM(L5:L{$lastDataRow})");
+            $sheet->setCellValue('M' . $totalRow, "=SUM(M5:M{$lastDataRow})");
+
+            $sheet->getStyle("A{$totalRow}:M{$totalRow}")->applyFromArray([
+                'font' => ['bold' => true, 'size' => 11],
+                'fill' => [
+                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'E2E8F0'],
+                ],
+                'borders' => [
+                    'top' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_MEDIUM, 'color' => ['rgb' => '475569']],
+                    'bottom' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_DOUBLE, 'color' => ['rgb' => '475569']],
+                ],
+            ]);
+            $sheet->getStyle("A{$totalRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("G{$totalRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("K{$totalRow}:M{$totalRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("G{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+            $sheet->getStyle("K{$totalRow}:M{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+            $sheet->getRowDimension($totalRow)->setRowHeight(24);
+
+            // Summary metrics below
+            $cardRow = $totalRow + 2;
+            $sheet->setCellValue("A{$cardRow}", 'TOTAL SUPPLIER COST:');
+            $sheet->setCellValue("B{$cardRow}", "Rs. " . number_format($sumSupplier, 2));
+            $sheet->setCellValue("E{$cardRow}", 'TOTAL SYSTEM COST:');
+            $sheet->setCellValue("F{$cardRow}", "Rs. " . number_format($sumSystem, 2));
+            $sheet->setCellValue("H{$cardRow}", 'EXPECTED SELLING VALUE:');
+            $sheet->setCellValue("I{$cardRow}", "Rs. " . number_format($sumSelling, 2));
+            $sheet->setCellValue("K{$cardRow}", 'EST. PROFIT:');
+            $sheet->setCellValue("L{$cardRow}", "+ Rs. " . number_format(max(0, $sumSelling - $sumSystem), 2));
+
+            $summaryLabelStyle = [
+                'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => '475569']],
+                'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT],
+            ];
+            $sheet->getStyle("A{$cardRow}")->applyFromArray($summaryLabelStyle);
+            $sheet->getStyle("E{$cardRow}")->applyFromArray($summaryLabelStyle);
+            $sheet->getStyle("H{$cardRow}")->applyFromArray($summaryLabelStyle);
+            $sheet->getStyle("K{$cardRow}")->applyFromArray($summaryLabelStyle);
+
+            $sheet->getStyle("B{$cardRow}")->getFont()->setBold(true)->setSize(11)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0284C7'));
+            $sheet->getStyle("F{$cardRow}")->getFont()->setBold(true)->setSize(11)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0F172A'));
+            $sheet->getStyle("I{$cardRow}")->getFont()->setBold(true)->setSize(11)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF16A34A'));
+            $sheet->getStyle("L{$cardRow}")->getFont()->setBold(true)->setSize(11)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF16A34A'));
+
+            foreach ($colLetters as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+            $sheet->getColumnDimension('C')->setAutoSize(false)->setWidth(34);
+
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+            $writer->save('php://output');
+
+            error_reporting($prevErrorReporting);
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+            'Cache-Control' => 'max-age=0, no-cache, no-store, must-revalidate',
+            'Pragma' => 'public',
+        ]);
+    }
+
+    /**
+     * Download the full active purchasing list / batch as PDF
+     */
+    public function downloadPurchasingListPdf()
+    {
+        if (empty($this->items)) {
+            $this->errorMessage = 'No products in the current purchasing list.';
+            return;
+        }
+
+        if ($this->isEditingOrder && $this->editingOrderId) {
+            return app(\App\Http\Controllers\PurchaseOrderExportController::class)->downloadPdf($this->editingOrderId);
+        }
+
+        $batchCode = trim((string)$this->purchasingNumber) ?: 'Purchasing_List';
+        $supplier = $this->selectedSupplierId ? ProductSupplier::find($this->selectedSupplierId) : null;
+
+        // Build temporary order-like object
+        $tempOrder = new \App\Models\PurchaseOrder([
+            'order_code' => $batchCode,
+            'order_date' => $this->purchaseDate ?: date('Y-m-d'),
+            'received_date' => date('Y-m-d'),
+            'status' => 'pending',
+            'cost_multiplier' => $this->costMultiplier ?: 1,
+            'sell_multiplier' => $this->sellingMultiplier ?: 0,
+        ]);
+        $tempOrder->setRelation('supplier', $supplier);
+
+        $itemsData = [];
+        $totSupplier = 0;
+        $totSystem = 0;
+        $totSelling = 0;
+        $totQty = 0;
+
+        foreach ($this->items as $idx => $item) {
+            $qty = floatval($item['quantity'] ?? 1);
+            $supplierCost = floatval($item['entered_cost'] ?? 0);
+            $systemCost = floatval($item['cost_price'] ?? 0);
+            $sellingPrice = floatval($item['selling_price'] ?? 0);
+
+            $itemTotSupplier = $supplierCost * $qty;
+            $itemTotSystem = $systemCost * $qty;
+            $itemTotSelling = $sellingPrice * $qty;
+
+            $totQty += $qty;
+            $totSupplier += $itemTotSupplier;
+            $totSystem += $itemTotSystem;
+            $totSelling += $itemTotSelling;
+
+            $itemsData[] = [
+                'index' => $item['item_no'] ?? ($idx + 1),
+                'code' => $item['code'] ?? '',
+                'product' => $item['name'] ?? 'Item',
+                'size' => $item['size'] ?? '',
+                'barcode' => $item['barcode'] ?? '',
+                'status' => ($item['receive_status'] ?? 'received') === 'notreceived' ? 'Missed' : 'Received',
+                'order_qty' => $qty,
+                'received_qty' => ($item['receive_status'] ?? 'received') === 'received' ? $qty : 0,
+                'supplier_cost' => $supplierCost,
+                'system_cost' => $systemCost,
+                'cost_multiplier' => $this->costMultiplier ?: 1,
+                'discount' => 0,
+                'selling_price' => $sellingPrice,
+                'total_supplier' => $itemTotSupplier,
+                'total_system' => $itemTotSystem,
+                'total_selling' => $itemTotSelling,
+            ];
+        }
+
+        $breakdown = [
+            'order' => $tempOrder,
+            'items' => $itemsData,
+            'costMultiplier' => floatval($this->costMultiplier ?: 1),
+            'sellMultiplier' => floatval($this->sellingMultiplier ?: 0),
+            'totalSupplierSum' => $totSupplier,
+            'totalSystemSum' => $totSystem,
+            'totalSellingSum' => $totSelling,
+            'totalOrderQty' => $totQty,
+            'totalReceivedQty' => $totQty,
+            'estProfit' => max(0, $totSelling - $totSystem),
+        ];
+
+        $html = view('pdf.purchase-order-details', $breakdown)->render();
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html);
+        $pdf->setPaper('a4', 'landscape');
+        $pdf->setOption('isRemoteEnabled', true);
+        $pdf->setOption('isHtml5ParserEnabled', true);
+
+        $safeBatchCode = preg_replace('/[^A-Za-z0-9_-]/', '_', $batchCode);
+        return response()->streamDownload(
+            fn () => print($pdf->output()),
+            'Purchasing_List_' . $safeBatchCode . '.pdf',
+            ['Content-Type' => 'application/pdf']
+        );
+    }
+
     public function saveReceivedOnly()
     {
         $unsavedReceived = array_filter($this->items, fn($i) => empty($i['is_saved']) && ($i['receive_status'] ?? 'received') === 'received');
@@ -1227,6 +1632,12 @@ class FastProductCreate extends Component
     public function matchesSearch(array $item, string $search): bool
     {
         if (empty($search)) {
+            return true;
+        }
+
+        $searchClean = ltrim($search, '#');
+        $excelNo = (string)($item['excel_order_no'] ?? ($item['item_no'] ?? ''));
+        if ($searchClean !== '' && ($excelNo === $searchClean || str_starts_with($excelNo, $searchClean))) {
             return true;
         }
 
@@ -1303,9 +1714,12 @@ class FastProductCreate extends Component
         $sell = floatval($product->price->selling_price ?? 0);
         $qty = intval($product->stock->available_stock ?? 0);
         $costMult = ($this->costMultiplier !== '' && $this->costMultiplier !== null) ? floatval($this->costMultiplier) : 1;
+        $nextItemNo = $this->getNextItemNo();
 
-        array_unshift($this->items, [
+        $this->items[] = [
             'temp_id' => Str::uuid()->toString(),
+            'item_no' => $nextItemNo,
+            'excel_order_no' => $nextItemNo,
             'name' => $product->name,
             'code' => $product->code,
             'size' => $product->size ?? null,
@@ -1318,14 +1732,14 @@ class FastProductCreate extends Component
             'is_printed' => ($product->barcode_printed === 'Yes'),
             'is_saved' => true,
             'saved_product_id' => $product->id,
-        ]);
+        ];
 
         if (!empty($product->size)) {
             $this->showSizeField = true;
         }
 
         $this->searchQuery = '';
-        $this->startEditingSaved(0);
+        $this->startEditingSaved(count($this->items) - 1);
         $this->js("setTimeout(renderQRCodes, 100);");
     }
 
@@ -1788,6 +2202,7 @@ class FastProductCreate extends Component
 
             // Find header row index by inspecting first 10 rows
             $headerRowIdx = -1;
+            $snoIdx = -1;
             $nameIdx = -1;
             $sizeIdx = -1;
             $codeIdx = -1;
@@ -1796,9 +2211,12 @@ class FastProductCreate extends Component
             $qtyIdx = -1;
             $barcodeIdx = -1;
 
+            $snoKeywords = ['#', 's.no', 's.no.', 'sl.no', 'sl.no.', 'sl no', 's no', 'sr no', 'sr.no', 'sr.no.', 'sno', 'no', 'no.', 'item no', 'item no.', 'item_no', 'order no', 'order no.', 'order_no', 'seq', 'row', 'excel no', 'sr'];
+
             for ($rowIdx = 0; $rowIdx < min(10, count($data)); $rowIdx++) {
                 $rowCells = array_map(fn($h) => strtolower(trim(str_replace(["\r", "\n"], ' ', (string)$h))), $data[$rowIdx]);
 
+                $tempSnoIdx = -1;
                 $tempNameIdx = -1;
                 $tempSizeIdx = -1;
                 $tempCostIdx = -1;
@@ -1808,7 +2226,9 @@ class FastProductCreate extends Component
                 $tempBarcodeIdx = -1;
 
                 foreach ($rowCells as $i => $col) {
-                    if (in_array($col, ['description', 'particulars', 'particular', 'item name', 'product name', 'product_name', 'name', 'item', 'item_name'])) {
+                    if (in_array($col, $snoKeywords)) {
+                        $tempSnoIdx = $i;
+                    } elseif (in_array($col, ['description', 'particulars', 'particular', 'item name', 'product name', 'product_name', 'name', 'item', 'item_name'])) {
                         $tempNameIdx = $i;
                     } elseif (in_array($col, ['size', 'bangle size', 'sz', 'item size'])) {
                         $tempSizeIdx = $i;
@@ -1836,6 +2256,7 @@ class FastProductCreate extends Component
                 // If this row has at least name and (cost or qty), or both cost and qty, consider it the header row!
                 if (($tempNameIdx !== -1 && ($tempCostIdx !== -1 || $tempQtyIdx !== -1)) || ($tempCostIdx !== -1 && $tempQtyIdx !== -1)) {
                     $headerRowIdx = $rowIdx;
+                    $snoIdx = $tempSnoIdx;
                     $nameIdx = $tempNameIdx;
                     $sizeIdx = $tempSizeIdx;
                     $costIdx = $tempCostIdx;
@@ -1852,7 +2273,8 @@ class FastProductCreate extends Component
                 $headerRowIdx = 0;
                 $header = array_map(fn($h) => strtolower(trim((string)$h)), $data[0]);
                 foreach ($header as $i => $col) {
-                    if (in_array($col, ['description', 'particulars', 'name', 'product_name', 'product name', 'item', 'item_name'])) $nameIdx = $i;
+                    if (in_array($col, $snoKeywords)) $snoIdx = $i;
+                    elseif (in_array($col, ['description', 'particulars', 'name', 'product_name', 'product name', 'item', 'item_name'])) $nameIdx = $i;
                     elseif (in_array($col, ['size', 'bangle size', 'sz', 'item size'])) $sizeIdx = $i;
                     elseif (in_array($col, ['code', 'product_code', 'product code', 'sku', 'item code'])) $codeIdx = $i;
                     elseif (in_array($col, ['rate', 'cost', 'cost_price', 'cost price', 'supplier_price', 'supplier price', 'buy_price', 'purchase_price', 'unit price', 'unit_price', 'unit rate', 'supplier cost', 'price'])) $costIdx = $i;
@@ -1863,6 +2285,7 @@ class FastProductCreate extends Component
             }
 
             $importedRows = 0;
+            $newImportedItems = [];
             $ignoredPhrases = ['total', 'gross amount', 'cgst amount', 'sgst amount', 'igst amount', 'net amount', 'ack dt', 'ack no', 'rupees', 'amount', 'carry'];
 
             for ($r = $headerRowIdx + 1; $r < count($data); $r++) {
@@ -1920,8 +2343,22 @@ class FastProductCreate extends Component
 
                 $size = ($sizeIdx !== -1 && isset($row[$sizeIdx]) && trim((string)$row[$sizeIdx]) !== '') ? trim((string)$row[$sizeIdx]) : null;
 
-                $this->items[] = [
+                // Extract exact Excel Order / Serial Number
+                $excelOrderNo = null;
+                if ($snoIdx !== -1 && isset($row[$snoIdx]) && trim((string)$row[$snoIdx]) !== '') {
+                    $cleanSno = $this->cleanNumeric($row[$snoIdx]);
+                    if ($cleanSno > 0) {
+                        $excelOrderNo = intval($cleanSno);
+                    }
+                }
+                if ($excelOrderNo === null || $excelOrderNo <= 0) {
+                    $excelOrderNo = $importedRows + 1;
+                }
+
+                $newImportedItems[] = [
                     'temp_id' => Str::uuid()->toString(),
+                    'item_no' => $excelOrderNo,
+                    'excel_order_no' => $excelOrderNo,
                     'name' => $name,
                     'code' => $code,
                     'size' => $size,
@@ -1944,8 +2381,26 @@ class FastProductCreate extends Component
                 $importedRows++;
             }
 
-            // Automatically set purchasing number / batch name from Excel file name
-            if ($this->excelFile) {
+            // Sort newly imported items by Excel order number (1, 2, 3...)
+            usort($newImportedItems, function ($a, $b) {
+                return intval($a['excel_order_no'] ?? 0) <=> intval($b['excel_order_no'] ?? 0);
+            });
+
+            if (empty($this->items)) {
+                $this->items = $newImportedItems;
+            } else {
+                foreach ($newImportedItems as $newItem) {
+                    $this->items[] = $newItem;
+                }
+                usort($this->items, function ($a, $b) {
+                    $aNo = intval($a['excel_order_no'] ?? ($a['item_no'] ?? 0));
+                    $bNo = intval($b['excel_order_no'] ?? ($b['item_no'] ?? 0));
+                    return $aNo <=> $bNo;
+                });
+            }
+
+            // Automatically set purchasing number / batch name from Excel file name (only when not editing an existing order)
+            if ($this->excelFile && !$this->isEditingOrder) {
                 try {
                     $originalName = $this->excelFile->getClientOriginalName();
                     $fileBaseName = trim(pathinfo($originalName, PATHINFO_FILENAME));
@@ -2088,7 +2543,7 @@ class FastProductCreate extends Component
             DB::beginTransaction();
 
             $orderDate = $this->purchaseDate ?: date('Y-m-d');
-            $supplierId = $this->selectedSupplierId ?: $this->defaultSupplierId;
+            $supplierId = $this->resolveValidSupplierId();
             $costMult = ($this->costMultiplier !== '' && $this->costMultiplier !== null) ? floatval($this->costMultiplier) : 1.0;
             if ($costMult <= 0) $costMult = 1.0;
             $sellMult = ($this->sellingMultiplier !== '' && $this->sellingMultiplier !== null) ? floatval($this->sellingMultiplier) : 0.0;
@@ -2142,8 +2597,15 @@ class FastProductCreate extends Component
             $usedCodesInBatch = [];
             $usedBarcodesInBatch = [];
 
-            // Process each item in batch
+            // Process each item in batch while preserving exact product number / list order
             foreach ($this->items as $idx => $item) {
+                $excelOrderNo = isset($item['excel_order_no']) && intval($item['excel_order_no']) > 0
+                    ? intval($item['excel_order_no'])
+                    : (isset($item['item_no']) && intval($item['item_no']) > 0 ? intval($item['item_no']) : ($idx + 1));
+                $sortOrder = $excelOrderNo;
+                $this->items[$idx]['item_no'] = $excelOrderNo;
+                $this->items[$idx]['excel_order_no'] = $excelOrderNo;
+
                 if ($receivedOnly && ($item['receive_status'] ?? 'received') === 'notreceived' && empty($item['is_saved'])) {
                     continue;
                 }
@@ -2215,6 +2677,8 @@ class FastProductCreate extends Component
                         if ($poItem) {
                             $poItem->update([
                                 'order_id' => $purchaseOrder->id,
+                                'sort_order' => $sortOrder,
+                                'excel_order_no' => $excelOrderNo,
                                 'quantity' => $qty,
                                 'received_quantity' => $isReceived ? $qty : 0,
                                 'unit_price' => $systemCost,
@@ -2231,6 +2695,8 @@ class FastProductCreate extends Component
                         } else {
                             $poItem = PurchaseOrderItem::create([
                                 'order_id' => $purchaseOrder->id,
+                                'sort_order' => $sortOrder,
+                                'excel_order_no' => $excelOrderNo,
                                 'product_id' => $product->id,
                                 'variant_id' => null,
                                 'variant_value' => null,
@@ -2348,6 +2814,8 @@ class FastProductCreate extends Component
 
                     $poItem = PurchaseOrderItem::create([
                         'order_id' => $purchaseOrder->id,
+                        'sort_order' => $sortOrder,
+                        'excel_order_no' => $excelOrderNo,
                         'product_id' => $product->id,
                         'variant_id' => null,
                         'variant_value' => null,
@@ -2504,33 +2972,102 @@ class FastProductCreate extends Component
     /**
      * Get label settings from database
      */
+    public function savePrintWindowAdjustments(array $adj): void
+    {
+        $numericAllowed = [
+            'label_print_offset_y'      => [-6.0, 6.0],
+            'label_print_offset_x'      => [-15.0, 15.0],
+            'label_print_text_scale'    => [60.0, 140.0],
+            'label_print_line_gap'      => [0.2, 2.5],
+            'label_print_code_size'     => [4.0, 10.5],
+            'label_print_code_offset_x' => [-12.0, 12.0],
+            'label_print_body_width'    => [30.0, 73.7],
+            'label_print_font_weight'   => [0.6, 2.6],
+            'label_print_char_gap'      => [0.0, 1.5],
+            'label_print_qr_darkness'   => [55.0, 100.0],
+        ];
+
+        foreach ($numericAllowed as $key => [$min, $max]) {
+            if (array_key_exists($key, $adj) && is_numeric($adj[$key])) {
+                $val = max($min, min($max, (float) $adj[$key]));
+                Setting::updateOrCreate(
+                    ['key' => $key],
+                    ['value' => (string) round($val, 2), 'date' => now()]
+                );
+            }
+        }
+
+        $allowedStyles = [
+            'zebra_monoline', 'zebra_slashed', 'verdana_clear', 'consolas_mono',
+            'arial_clean', 'tahoma_compact', 'ocr_scanner', 'zebra_dot_thin', 'zebra_dot_bold',
+        ];
+        if (!empty($adj['label_print_font_style']) && in_array($adj['label_print_font_style'], $allowedStyles, true)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_font_style'],
+                ['value' => $adj['label_print_font_style'], 'date' => now()]
+            );
+        }
+
+        $allowedQrStyles = ['datamatrix', 'datamatrixrectangular', 'qrcode_l', 'qrcode_m', 'aztec', 'code128'];
+        if (!empty($adj['label_print_qr_style']) && in_array($adj['label_print_qr_style'], $allowedQrStyles, true)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_qr_style'],
+                ['value' => $adj['label_print_qr_style'], 'date' => now()]
+            );
+        }
+
+        if (array_key_exists('label_print_text_bold', $adj)) {
+            Setting::updateOrCreate(
+                ['key' => 'label_print_text_bold'],
+                ['value' => !empty($adj['label_print_text_bold']) ? '1' : '0', 'date' => now()]
+            );
+        }
+    }
+
     public function getLabelSettings(): array
     {
         $defaults = [
-            'label_width'           => 48,
-            'label_height'          => 12,
-            'label_padding'         => 1,
-            'label_text_width'      => 35,
-            'label_tail_width'      => 22,
-            'label_tail_height'     => 4,
-            'label_font_family'     => 'Courier New',
-            'label_font_shop'       => 6,
-            'label_font_price'      => 8,
-            'label_font_barcode'    => 5,
-            'label_qr_size'         => 11,
-            'label_barcode_type'    => 'datamatrix',
-            'label_show_shop'       => true,
+            'label_width'             => 48,
+            'label_height'            => 12,
+            'label_padding'           => 1,
+            'label_text_width'        => 35,
+            'label_tail_width'        => 22,
+            'label_tail_height'       => 4,
+            'label_font_family'       => 'Courier New',
+            'label_font_shop'         => 6,
+            'label_font_price'        => 8,
+            'label_font_barcode'      => 5,
+            'label_qr_size'           => 11,
+            'label_barcode_type'      => 'datamatrix',
+            'label_show_shop'         => true,
             'label_show_barcode_text' => true,
-            'label_show_qr'         => true,
+            'label_show_qr'           => true,
+            'label_print_offset_y'      => 1.25,
+            'label_print_offset_x'      => 0.0,
+            'label_print_text_scale'    => 88,
+            'label_print_line_gap'      => 0.80,
+            'label_print_code_size'     => 7.5,
+            'label_print_code_offset_x' => 0.0,
+            'label_print_body_width'    => 0,
+            'label_print_font_style'    => 'zebra_monoline',
+            'label_print_font_weight'   => 1.15,
+            'label_print_char_gap'      => 0.22,
+            'label_print_text_bold'     => false,
+            'label_print_qr_style'      => 'datamatrix',
+            'label_print_qr_darkness'   => 82,
+            'label_print_has_saved'     => false,
         ];
 
-        $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr'];
-        $stringKeys = ['label_font_family', 'label_barcode_type'];
+        $boolKeys   = ['label_show_shop', 'label_show_barcode_text', 'label_show_qr', 'label_print_text_bold'];
+        $stringKeys = ['label_font_family', 'label_barcode_type', 'label_print_font_style', 'label_print_qr_style'];
         $keys = array_keys($defaults);
 
         $rows = Setting::whereIn('key', $keys)->pluck('value', 'key');
 
         foreach ($defaults as $key => $def) {
+            if ($key === 'label_print_has_saved') {
+                continue;
+            }
             if ($rows->has($key)) {
                 if (in_array($key, $boolKeys)) {
                     $defaults[$key] = (bool) $rows[$key];
@@ -2541,6 +3078,11 @@ class FastProductCreate extends Component
                 }
             }
         }
+
+        if ($defaults['label_print_body_width'] <= 0) {
+            $defaults['label_print_body_width'] = (float) $defaults['label_width'];
+        }
+        $defaults['label_print_has_saved'] = $rows->has('label_print_offset_y');
 
         return $defaults;
     }
@@ -2591,6 +3133,20 @@ class FastProductCreate extends Component
     }
 
     /**
+     * Sort active purchasing list by Excel order number (1, 2, 3...)
+     */
+    public function sortByExcelNumber()
+    {
+        usort($this->items, function ($a, $b) {
+            $aNo = intval($a['excel_order_no'] ?? ($a['item_no'] ?? 0));
+            $bNo = intval($b['excel_order_no'] ?? ($b['item_no'] ?? 0));
+            return $aNo <=> $bNo;
+        });
+        $this->saveDraftState();
+        $this->dispatch('showToast', ['type' => 'success', 'message' => 'Items sorted by Excel Order Number (1, 2, 3...)']);
+    }
+
+    /**
      * Resume unsaved batch from local storage stage
      */
     public function resumeDraft(array $draft)
@@ -2600,6 +3156,12 @@ class FastProductCreate extends Component
         }
 
         $this->items = $draft['items'];
+        // Sort restored draft items by excel_order_no / item_no ascending
+        usort($this->items, function ($a, $b) {
+            $aNo = intval($a['excel_order_no'] ?? ($a['item_no'] ?? 0));
+            $bNo = intval($b['excel_order_no'] ?? ($b['item_no'] ?? 0));
+            return $aNo <=> $bNo;
+        });
         if (isset($draft['selectedCategoryId'])) $this->selectedCategoryId = $draft['selectedCategoryId'];
         if (isset($draft['selectedItemName'])) $this->selectedItemName = $draft['selectedItemName'];
         if (isset($draft['selectedSupplierId'])) $this->selectedSupplierId = $draft['selectedSupplierId'];

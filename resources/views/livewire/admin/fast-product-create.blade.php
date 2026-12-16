@@ -1,4 +1,4 @@
-<div class="container-fluid p-3 fast-product-create-page" id="fast-product-create-container" data-unsaved-count="{{ $unsavedCount ?? 0 }}">
+<div class="container-fluid p-3 fast-product-create-page" id="fast-product-create-container" data-unsaved-count="{{ $unsavedCount ?? 0 }}" data-editing-order="{{ $isEditingOrder ? '1' : '0' }}">
     @push('styles')
     <style>
         .fast-product-create-page .card {
@@ -132,10 +132,23 @@
                 <span id="draft-autosave-text">Auto-saved Stage</span>
             </span>
         </div>
-        <div class="d-flex gap-2 align-items-center">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
             <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#excelImportModal">
                 <i class="bi bi-file-earmark-excel me-1"></i> Import Excel
             </button>
+            @if(count($items) > 0)
+            <button type="button" class="btn btn-sm btn-outline-success" wire:click="downloadPurchasingListExcel" title="Export current purchasing list to Excel (.xlsx)">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export List (.xlsx)
+            </button>
+            @endif
+            @if($isEditingOrder && $editingOrderId)
+            <a href="{{ route('purchase-orders.export-excel', $editingOrderId) }}" class="btn btn-sm btn-outline-success" target="_blank" download title="Download Purchase Order Excel">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Order Excel
+            </a>
+            <a href="{{ route('purchase-orders.download-pdf', $editingOrderId) }}" class="btn btn-sm btn-outline-danger" target="_blank" title="Download Purchase Order PDF">
+                <i class="bi bi-file-earmark-pdf me-1"></i> Order PDF
+            </a>
+            @endif
             <a href="{{ route('admin.purchase-order-list') }}" class="btn btn-sm btn-outline-info">
                 <i class="bi bi-cart-check me-1"></i> Purchase Orders
             </a>
@@ -630,6 +643,19 @@
             </div>
 
             <div class="d-flex align-items-center flex-wrap gap-2">
+                @if(count($items) > 0)
+                <button type="button" class="btn btn-sm btn-success shadow-sm"
+                        wire:click="downloadPurchasingListExcel"
+                        title="Download complete purchasing list as Excel (.xlsx)">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel (.xlsx)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger shadow-sm"
+                        wire:click="downloadPurchasingListPdf"
+                        title="Download complete purchasing list as PDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+                </button>
+                @endif
+
                 @if(($missedItemsCount ?? 0) > 0)
                 <button type="button" class="btn btn-sm btn-outline-danger"
                         wire:click="downloadMissedProductsExcel"
@@ -831,7 +857,7 @@
                             data-index="{{ $index }}"
                             class="{{ $isEditing ? 'table-warning' : ($isNotReceived ? 'table-danger bg-opacity-25' : ($item['is_saved'] ? 'table-row-saved' : '')) }}">
                             <td class="ps-3 fw-bold text-muted">
-                                {{ $index + 1 }}
+                                {{ $item['item_no'] ?? ($index + 1) }}
                                 @if($isEditing)
                                 <span class="badge bg-primary text-white d-block mt-1" style="font-size: 0.65rem;">Editing</span>
                                 @endif
@@ -1303,249 +1329,38 @@
     </div>
     @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/bwip-js@3.0.4/dist/bwip-js-min.js"></script>
+    @include('partials.zebra-label-printer')
     <script>
-        const LABEL_SETTINGS = {
-            width:       {{ $labelSettings['label_width'] }},
-            height:      {{ $labelSettings['label_height'] }},
-            padding:     {{ $labelSettings['label_padding'] }},
-            textWidth:   {{ $labelSettings['label_text_width'] }},
-            tailWidth:   {{ $labelSettings['label_tail_width'] }},
-            tailHeight:  {{ $labelSettings['label_tail_height'] }},
-            fontFamily:  '{{ addslashes($labelSettings['label_font_family']) }}',
-            fontShop:    {{ $labelSettings['label_font_shop'] }},
-            fontPrice:   {{ $labelSettings['label_font_price'] }},
-            fontBarcode: {{ $labelSettings['label_font_barcode'] }},
-            qrSize:      {{ $labelSettings['label_qr_size'] }},
-            barcodeType: '{{ addslashes($labelSettings['label_barcode_type'] ?? 'datamatrix') }}',
-            showShop:        {{ $labelSettings['label_show_shop'] ? 'true' : 'false' }},
-            showBarcodeText: {{ $labelSettings['label_show_barcode_text'] ? 'true' : 'false' }},
-            showQR:          {{ $labelSettings['label_show_qr'] ? 'true' : 'false' }}
-        };
-
-        function renderBarcodeToCanvas(target, text, type) {
-            if (!text) return;
-            const canvas = typeof target === 'string' ? document.getElementById(target) : target;
-            if (!canvas) return;
-
-            let bcid = 'datamatrix';
-            let opts = {
-                text: text,
-                scale: 3,
-                padding: 0,
-            };
-
-            if (type === 'qrcode_l') {
-                bcid = 'qrcode';
-                opts.eclevel = 'L';
-            } else if (type === 'qrcode_m') {
-                bcid = 'qrcode';
-                opts.eclevel = 'M';
-            } else if (type === 'code128') {
-                bcid = 'code128';
-                opts.height = 10;
-                opts.includetext = false;
-            } else {
-                bcid = 'datamatrix'; // Default ECC 200
-            }
-            opts.bcid = bcid;
-
-            try {
-                bwipjs.toCanvas(canvas, opts);
-            } catch (e) {
-                console.error('bwipjs render error:', e);
-            }
-        }
-
-        function buildLabelCSS(s) {
-            const qrMM   = s.showQR ? Math.min(s.qrSize, 9.5) : 0;
-            return `
-                * { margin:0; padding:0; box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-                body { font-family:'${s.fontFamily || 'Arial'}',Arial,sans-serif; margin:0; padding:0; background:white; font-weight:700; color:#000; }
-                .label-wrapper {
-                    width:${s.width}mm; height:${s.height}mm;
-                    display:flex; flex-direction:row; align-items:stretch; overflow:hidden;
-                    page-break-inside:avoid;
-                }
-                .text-section {
-                    width:50%; flex:0 0 50%;
-                    display:flex; flex-direction:column; justify-content:center;
-                    padding-left:1.5mm; padding-right:1mm; overflow:hidden;
-                }
-                .info-shop {
-                    font-size:${s.fontShop}pt; font-weight:800; color:#000;
-                    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2;
-                    text-transform:uppercase;
-                    display:${s.showShop ? 'block' : 'none'};
-                }
-                .info-price {
-                    font-size:${s.fontPrice}pt; font-weight:800; color:#000; line-height:1.2;
-                    white-space:nowrap; overflow:hidden;
-                }
-                .info-barcode {
-                    font-size:${s.fontBarcode}pt; font-weight:700; color:#000; line-height:1.2;
-                    white-space:nowrap; overflow:hidden;
-                    display:${s.showBarcodeText ? 'block' : 'none'};
-                }
-                .qr-section {
-                    width:50%; flex:0 0 50%;
-                    display:${s.showQR ? 'flex' : 'none'};
-                    flex-direction:row;
-                    align-items:center;
-                    justify-content:center;
-                    gap:1.5mm;
-                }
-                .info-qr-size {
-                    font-size:6pt;
-                    font-weight:bold;
-                    color:#000;
-                    white-space:nowrap;
-                    line-height:1;
-                    text-align:center;
-                    flex-shrink:0;
-                    letter-spacing:-0.2px;
-                }
-                .qr-section canvas, .qr-section img, .qr-section svg {
-                    width:${qrMM}mm !important; height:${qrMM}mm !important;
-                    flex-shrink:0;
-                    object-fit:contain;
-                    image-rendering: pixelated;
-                    image-rendering: -webkit-optimize-contrast;
-                    shape-rendering: crispEdges;
-                }
-                @media print {
-                    body { margin:0; padding:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-                    @page { size:${s.width}mm ${s.height}mm; margin:0; }
-                    .qr-section canvas, .qr-section img, .qr-section svg {
-                        image-rendering: pixelated;
-                        image-rendering: -webkit-optimize-contrast;
-                        shape-rendering: crispEdges;
-                    }
-                }
-            `;
-        }
-
         function printSingleFastLabel(barcode, code, retailPrice, rowIndex, size) {
-            if (typeof rowIndex !== 'undefined' && typeof @this !== 'undefined') {
-                @this.call('markRowPrinted', rowIndex);
+            const s = loadPrintSettings();
+            openLabelPrintWindow([{ barcode: barcode, price: retailPrice, size: size }], s);
+            if (typeof rowIndex !== "undefined" && typeof @this !== "undefined") {
+                @this.call("markRowPrinted", rowIndex);
             }
-            const s = LABEL_SETTINGS;
-            const cleanSize = size ? String(size).trim() : '';
-            const displaySize = cleanSize ? cleanSize.replace(/^(sz:?|size:?)\s*/i, '') : '';
-
-            const printWindow = window.open('', '_blank', 'width=450,height=320');
-            printWindow.document.write(`
-                <html>
-                <head>
-                    <title>Print Label</title>
-                    <script src="https://cdn.jsdelivr.net/npm/bwip-js@3.0.4/dist/bwip-js-min.js"><\/script>
-                    <style>${buildLabelCSS(s)}<\/style>
-                </head>
-                <body>
-                    <div class="label-wrapper">
-                        <div class="text-section">
-                            <div class="info-shop">Jaffna Gold</div>
-                            <div class="info-price">Rs.${retailPrice}</div>
-                            <div class="info-barcode">${barcode}</div>
-                        </div>
-                        <div class="qr-section">
-                            ${displaySize ? `<div class="info-qr-size">${displaySize}</div>` : ''}
-                            <canvas id="qrcode"></canvas>
-                        </div>
-                    </div>
-                    <script>
-                        if (${s.showQR}) {
-                            let bcid = '${s.barcodeType === 'qrcode_l' ? 'qrcode' : (s.barcodeType === 'qrcode_m' ? 'qrcode' : (s.barcodeType === 'code128' ? 'code128' : 'datamatrix'))}';
-                            let opts = { text: '${barcode}', bcid: bcid, scale: 3, padding: 0 };
-                            if ('${s.barcodeType}' === 'qrcode_l') opts.eclevel = 'L';
-                            if ('${s.barcodeType}' === 'qrcode_m') opts.eclevel = 'M';
-                            try { bwipjs.toCanvas(document.getElementById('qrcode'), opts); } catch(e) { console.error(e); }
-                        }
-                        setTimeout(() => { window.print(); }, 700);
-                    <\/script>
-                </body>
-                </html>
-            `);
-            printWindow.document.close();
         }
 
         function printBatchLabels() {
-            if (typeof @this !== 'undefined') {
-                @this.call('markAllBatchAsPrinted');
-            }
-            const rows = document.querySelectorAll('.fast-product-create-page tbody tr[data-barcode]');
+            const rows = document.querySelectorAll(".fast-product-create-page tbody tr[data-barcode]");
             const labelData = [];
 
             rows.forEach(function(row) {
-                const barcode = row.dataset.barcode ? row.dataset.barcode.trim() : '';
-                if (barcode !== '') {
-                    const price = row.dataset.price || '0.00';
+                const barcode = row.dataset.barcode ? row.dataset.barcode.trim() : "";
+                if (barcode !== "") {
+                    const price = row.dataset.price || "0.00";
                     const qty = parseInt(row.dataset.qty) || 1;
-                    const size = row.dataset.size ? row.dataset.size.trim() : '';
-
+                    const size = row.dataset.size ? row.dataset.size.trim() : "";
                     for (let q = 0; q < qty; q++) {
                         labelData.push({ barcode: barcode, price: price, size: size });
                     }
                 }
             });
 
-            if (labelData.length === 0) {
-                return;
+            if (labelData.length === 0) return;
+            const s = loadPrintSettings();
+            openLabelPrintWindow(labelData, s);
+            if (typeof @this !== "undefined") {
+                @this.call("markAllBatchAsPrinted");
             }
-
-            const s = LABEL_SETTINGS;
-
-            const labelsHtml = labelData.map((item, idx) => {
-                const cleanSize = item.size ? String(item.size).trim() : '';
-                const displaySize = cleanSize ? cleanSize.replace(/^(sz:?|size:?)\s*/i, '') : '';
-                return `
-                <div class="label-wrapper">
-                    <div class="text-section">
-                        <div class="info-shop">Jaffna Gold</div>
-                        <div class="info-price">Rs.${item.price}</div>
-                        <div class="info-barcode">${item.barcode}</div>
-                    </div>
-                    <div class="qr-section">
-                        ${displaySize ? `<div class="info-qr-size">${displaySize}</div>` : ''}
-                        <canvas id="batch-print-qr-${idx}"></canvas>
-                    </div>
-                </div>
-                `;
-            }).join('');
-
-            const qrScripts = s.showQR ? labelData.map((item, idx) => {
-                return `
-                    try {
-                        let opts_${idx} = { text: '${item.barcode}', bcid: '${s.barcodeType === 'qrcode_l' ? 'qrcode' : (s.barcodeType === 'qrcode_m' ? 'qrcode' : (s.barcodeType === 'code128' ? 'code128' : 'datamatrix'))}', scale: 3, padding: 0 };
-                        if ('${s.barcodeType}' === 'qrcode_l') opts_${idx}.eclevel = 'L';
-                        if ('${s.barcodeType}' === 'qrcode_m') opts_${idx}.eclevel = 'M';
-                        bwipjs.toCanvas(document.getElementById('batch-print-qr-${idx}'), opts_${idx});
-                    } catch(e) { console.error(e); }
-                `;
-            }).join('\n') : '';
-
-            const printWindow = window.open('', '_blank', 'width=600,height=500');
-            printWindow.document.write(`
-                <html>
-                <head>
-                    <title>Print Batch Labels (${labelData.length})</title>
-                    <script src="https://cdn.jsdelivr.net/npm/bwip-js@3.0.4/dist/bwip-js-min.js"><\/script>
-                    <style>
-                        ${buildLabelCSS(s)}
-                        .labels-container { display:flex; flex-direction:column; gap:0; }
-                    </style>
-                </head>
-                <body>
-                    <div class="labels-container">
-                        ${labelsHtml}
-                    </div>
-                    <script>
-                        ${qrScripts}
-                        setTimeout(() => { window.print(); }, 900);
-                    <\/script>
-                </body>
-                </html>
-            `);
-            printWindow.document.close();
         }
 
         function renderQRCodes() {
@@ -1958,6 +1773,9 @@
 
         // Instant Excel filename autofill handler for Purchasing Code / Batch Name
         window.handleExcelFileNameAutoFill = function(fileInput) {
+            const container = document.getElementById('fast-product-create-container');
+            if (container?.dataset?.editingOrder === '1') return;
+
             if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
             const file = fileInput.files[0];
             if (!file || !file.name) return;

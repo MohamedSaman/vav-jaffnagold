@@ -518,8 +518,8 @@
                 </tr>
             </table>
             <div class="info-section">
-                <p><strong>BRANCH:</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS:</strong> {{ config('shop.address', '2nd Cross Street, Vavuniya') }}</p>
-                <p><strong>TEL:</strong> {{ config('shop.phone', '0761919650') }} | <strong>HOTLINE:</strong> {{ config('shop.hotline', '021 222 85 89') }} | <strong>EMAIL:</strong> {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</p>
+                <p><strong>BRANCH:</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS:</strong> {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</p>
+                <p><strong>TEL:</strong> {{ config('shop.phone', '0761919650') }} | <strong>HOTLINE:</strong> {{ config('shop.hotline', '0242223878') }} | <strong>EMAIL:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
                 <p style="margin-top: 6px;"><strong>Goods return will be accepted within 3 days only. Thank you for choosing Jaffna Gold!</strong></p>
             </div>
         </div>

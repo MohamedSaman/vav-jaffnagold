@@ -77,12 +77,10 @@ class DailyEntryBook extends Component
                 ->get();
 
             $cashSale = $todayPayments->where('payment_method', 'cash')->sum('amount');
-            if ($cashSale == 0 && $limitedTotalSale > 0) {
-                $cashSale = $limitedTotalSale;
-            }
-            $onlineSale = $todayPayments->where('payment_method', 'online')->sum('amount');
+            $onlineSale = $todayPayments->whereIn('payment_method', ['card', 'online'])->sum('amount');
             $bankSale = $todayPayments->where('payment_method', 'bank_transfer')->sum('amount');
             $receivedDuePayments = 0;
+            $receivedDueCash = 0;
             $totalExpenses = 0;
         } else {
             // Payments for today's sales (not due payments)
@@ -92,17 +90,23 @@ class DailyEntryBook extends Component
                 ->get();
 
             $cashSale = $todayPayments->where('payment_method', 'cash')->sum('amount');
-            $onlineSale = $todayPayments->where('payment_method', 'online')->sum('amount');
+            $onlineSale = $todayPayments->whereIn('payment_method', ['card', 'online'])->sum('amount');
             $bankSale = $todayPayments->where('payment_method', 'bank_transfer')->sum('amount');
 
             // Due payments received today (from any sale)
-            $receivedDuePayments = Payment::query()
+            $duePaymentsList = Payment::query()
                 ->join('sales', 'payments.sale_id', '=', 'sales.id')
                 ->where('sales.user_id', $userId)
                 ->whereDate('payments.payment_date', $today)
                 ->whereNotNull('payments.due_payment_method')
                 ->whereIn('payments.status', ['paid', 'approved'])
-                ->sum('payments.amount');
+                ->select('payments.payment_method', 'payments.due_payment_method', 'payments.amount')
+                ->get();
+
+            $receivedDuePayments = (float) $duePaymentsList->sum('amount');
+            $receivedDueCash = (float) $duePaymentsList->filter(function ($p) {
+                return ($p->due_payment_method ?? $p->payment_method) === 'cash';
+            })->sum('amount');
         }
 
         // Gold plating & service payments received today (always calculated for accurate register cash)
@@ -110,9 +114,9 @@ class DailyEntryBook extends Component
             ->whereDate('payment_date', $today)
             ->get();
         $platingCash = (float) $platingPayments->where('payment_method', 'cash')->sum('amount');
-        $platingOnline = (float) $platingPayments->where('payment_method', 'online')->sum('amount');
-        $platingCard = (float) $platingPayments->where('payment_method', 'card')->sum('amount');
-        $platingTotal = round($platingCash + $platingOnline + $platingCard, 2);
+        $platingOnline = (float) $platingPayments->whereIn('payment_method', ['card', 'online'])->sum('amount');
+        $platingBank = (float) $platingPayments->where('payment_method', 'bank_transfer')->sum('amount');
+        $platingTotal = round($platingCash + $platingOnline + $platingBank, 2);
 
         // Opening Balance
         $session = POSSession::where('user_id', $userId)
@@ -120,8 +124,8 @@ class DailyEntryBook extends Component
             ->first();
         $openingBalance = $session ? $session->opening_cash : 0;
 
-        // Total Cash = Opening Balance + Cash Sales + Received Due + Plating Cash - Expenses
-        $totalCash = (float)$openingBalance + (float)$cashSale + (float)$receivedDuePayments + (float)$platingCash - (float)$totalExpenses;
+        // Total Cash = Opening Balance + Cash Sales + Received Due (Cash only) + Plating Cash - Expenses
+        $totalCash = (float)$openingBalance + (float)$cashSale + (float)$receivedDueCash + (float)$platingCash - (float)$totalExpenses;
 
         $totalIncome = (float)$openingBalance + (float)$cashSale + (float)$onlineSale + (float)$bankSale + (float)$receivedDuePayments + (float)$platingTotal;
         $netIncome = $totalIncome - $totalExpenses;
@@ -223,7 +227,7 @@ class DailyEntryBook extends Component
 
         $cashSale = $todayPayments->where('payment_method', 'cash')->sum('amount');
         $bankSale = $todayPayments->where('payment_method', 'bank_transfer')->sum('amount');
-        $onlineSale = $todayPayments->where('payment_method', 'online')->sum('amount');
+        $onlineSale = $todayPayments->whereIn('payment_method', ['card', 'online'])->sum('amount');
 
         // Today's expenses with details
         $todayExpensesRecords = StaffExpense::where('staff_id', $userId)
@@ -239,7 +243,7 @@ class DailyEntryBook extends Component
             ->join('sales', 'payments.sale_id', '=', 'sales.id')
             ->where('sales.user_id', $userId)
             ->whereDate('payments.payment_date', $today)
-            ->whereIn('payments.payment_method', ['cash', 'online', 'bank_transfer'])
+            ->whereIn('payments.payment_method', ['cash', 'card', 'online', 'bank_transfer'])
             ->whereIn('payments.status', ['paid', 'approved'])
             ->where(function ($query) {
                 $query->whereNotNull('payments.due_payment_method')
@@ -252,7 +256,7 @@ class DailyEntryBook extends Component
             ->get();
 
         $receivedDueCash = (float) $receivedDuePayments->where('payment_method', 'cash')->sum('amount');
-        $receivedDueOnline = (float) $receivedDuePayments->where('payment_method', 'online')->sum('amount');
+        $receivedDueOnline = (float) $receivedDuePayments->whereIn('payment_method', ['card', 'online'])->sum('amount');
         $receivedDueBank = (float) $receivedDuePayments->where('payment_method', 'bank_transfer')->sum('amount');
         $receivedDueTotal = round($receivedDueCash + $receivedDueOnline + $receivedDueBank, 2);
 
@@ -261,8 +265,8 @@ class DailyEntryBook extends Component
             ->whereDate('payment_date', $today)
             ->get();
         $platingCash = (float) $platingPayments->where('payment_method', 'cash')->sum('amount');
-        $platingOnline = (float) $platingPayments->where('payment_method', 'online')->sum('amount');
-        $platingBank = (float) $platingPayments->where('payment_method', 'card')->sum('amount');
+        $platingOnline = (float) $platingPayments->whereIn('payment_method', ['card', 'online'])->sum('amount');
+        $platingBank = (float) $platingPayments->where('payment_method', 'bank_transfer')->sum('amount');
         $platingTotal = round($platingCash + $platingOnline + $platingBank, 2);
 
         $totalIncomeWithOpening = round($openingBalance + $cashSale + $bankSale + $onlineSale + $receivedDueTotal + $platingTotal, 2);

@@ -139,8 +139,8 @@
                             <button type="button" class="btn flex-fill {{ $paymentMethod === 'cash' ? 'btn-success' : 'btn-outline-secondary' }}" wire:click="$set('paymentMethod', 'cash')">
                                 <i class="bi bi-cash-coin me-1"></i> Cash
                             </button>
-                            <button type="button" class="btn flex-fill {{ $paymentMethod === 'online' ? 'btn-success' : 'btn-outline-secondary' }}" wire:click="$set('paymentMethod', 'online')">
-                                <i class="bi bi-phone me-1"></i> Online
+                            <button type="button" class="btn flex-fill {{ in_array($paymentMethod, ['card', 'online']) ? 'btn-success' : 'btn-outline-secondary' }}" wire:click="$set('paymentMethod', 'card')">
+                                <i class="bi bi-credit-card me-1"></i> Card
                             </button>
                             <button type="button" class="btn flex-fill {{ $paymentMethod === 'bank_transfer' ? 'btn-success' : 'btn-outline-secondary' }}" wire:click="$set('paymentMethod', 'bank_transfer')">
                                 <i class="bi bi-bank me-1"></i> Bank
@@ -157,15 +157,17 @@
                         @error('paymentAmount') <span class="text-danger small">{{ $message }}</span> @enderror
                     </div>
 
-                    @if($paymentMethod === 'bank_transfer' || $paymentMethod === 'online')
+                    @if($paymentMethod === 'bank_transfer')
                         <div class="mb-3">
-                            <label class="form-label fw-bold">{{ $paymentMethod === 'online' ? 'Platform' : 'Bank Name' }}</label>
-                            <input type="text" wire:model="bankName" class="form-control border-2 shadow-sm rounded-3" placeholder="{{ $paymentMethod === 'online' ? 'e.g. PayHere, FriMi' : 'e.g. BOC, HNB' }}">
+                            <label class="form-label fw-bold">Bank Name</label>
+                            <input type="text" wire:model="bankName" class="form-control border-2 shadow-sm rounded-3" placeholder="e.g. BOC, HNB">
                             @error('bankName') <span class="text-danger small">{{ $message }}</span> @enderror
                         </div>
+                    @endif
+                    @if(in_array($paymentMethod, ['bank_transfer', 'card', 'online']))
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Reference Number <span class="text-danger">*</span></label>
-                            <input type="text" wire:model="bankReference" class="form-control border-2 shadow-sm rounded-3" placeholder="Transaction ID">
+                            <label class="form-label fw-bold">{{ $paymentMethod === 'bank_transfer' ? 'Reference / Slip Number' : 'Card Receipt Number' }} <span class="text-danger">*</span></label>
+                            <input type="text" wire:model="bankReference" class="form-control border-2 shadow-sm rounded-3" placeholder="Transaction reference">
                             @error('bankReference') <span class="text-danger small">{{ $message }}</span> @enderror
                         </div>
                     @endif

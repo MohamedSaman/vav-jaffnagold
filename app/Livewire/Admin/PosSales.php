@@ -367,48 +367,27 @@ class PosSales extends Component
 
     public function printSaleModal($saleId)
     {
-        // Load the sale and show the view modal
-        $this->selectedSale = Sale::with([
-            'customer',
-            'items' => function ($q) {
-                $q->with('variant');
-            },
-            'user',
-            'returns' => function ($q) {
-                $q->with('product');
-            }
-        ])
-            ->where('sale_type', 'pos')
-            ->find($saleId);
+        $sale = Sale::where('sale_type', 'pos')->find($saleId);
 
-        if (!$this->selectedSale) {
-            $this->dispatch('showToast', ['type' => 'error', 'message' => 'Sale not found.']);
-            return;
-        }
-
-        $this->showViewModal = true;
-        $this->dispatch('showModal', 'viewModal');
-
-        // Trigger print after modal is shown
-        $this->js("setTimeout(() => { printInvoice(); }, 500);");
-    }
-
-    public function printInvoice($saleId)
-    {
-        $sale = \App\Models\Sale::with(['customer', 'items' => function ($q) {
-            $q->with('variant');
-        }, 'payments', 'returns' => function ($q) {
-            $q->with('product');
-        }])->find($saleId);
         if (!$sale) {
             $this->dispatch('showToast', ['type' => 'error', 'message' => 'Sale not found.']);
             return;
         }
-        // Store sale ID in session for print route
+
+        $invNo = addslashes((string) ($sale->invoice_number ?? $sale->sale_id ?? ''));
+        $this->js("if (typeof window.directPrintSaleThermal === 'function') { window.directPrintSaleThermal({$sale->id}, '{$invNo}'); }");
+    }
+
+    public function printInvoice($saleId)
+    {
+        $sale = \App\Models\Sale::find($saleId);
+        if (!$sale) {
+            $this->dispatch('showToast', ['type' => 'error', 'message' => 'Sale not found.']);
+            return;
+        }
         session(['print_sale_id' => $sale->id]);
-        // Open print page in new window
-        $printUrl = route('admin.print.sale', $sale->id);
-        $this->js("window.open('$printUrl', '_blank', 'width=800,height=600');");
+        $invNo = addslashes((string) ($sale->invoice_number ?? $sale->sale_id ?? ''));
+        $this->js("if (typeof window.directPrintSaleThermal === 'function') { window.directPrintSaleThermal({$sale->id}, '{$invNo}'); }");
     }
 
     public function downloadInvoice($saleId)

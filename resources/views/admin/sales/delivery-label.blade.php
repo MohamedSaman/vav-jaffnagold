@@ -476,8 +476,8 @@
 
             <!-- FOOTER -->
             <div class="footer">
-                <div>BRANCH: {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | {{ config('shop.address', '2ND CROSS STREET, VAVUNIYA') }}</div>
-                <div>TEL: {{ config('shop.phone', '076 1919 650') }} | HOTLINE: {{ config('shop.hotline', '021 222 85 89') }}</div>
+                <div>BRANCH: {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | {{ config('shop.address', 'NO.51, THARMALINGAM ROAD, VAVUNIYA') }}</div>
+                <div>TEL: {{ config('shop.phone', '076 1919 650') }} | HOTLINE: {{ config('shop.hotline', '0242223878') }}</div>
                 <div>Return will be accepted within 3 days</div>
                 <div>Thank you for your purchase!</div>
             </div>

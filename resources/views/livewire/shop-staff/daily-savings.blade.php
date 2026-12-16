@@ -351,14 +351,14 @@
                     </div>
                 </div>
 
-                {{-- 3. Card & Online Sales --}}
+                {{-- 3. Card Sales --}}
                 <div class="col-md-3 col-sm-6">
                     <div class="breakdown-item p-2 rounded bg-light border">
                         <div class="breakdown-icon icon-card">
                             <i class="bi bi-credit-card-2-front"></i>
                         </div>
                         <div>
-                            <div class="small text-muted fw-bold text-uppercase">Card / Online POS</div>
+                            <div class="small text-muted fw-bold text-uppercase">Card / POS</div>
                             <div class="fs-5 fw-bold text-warning">
                                 Rs. {{ number_format($dateFilterMode === 'today' ? $todayCardSales : $monthCardSales, 2) }}
                             </div>

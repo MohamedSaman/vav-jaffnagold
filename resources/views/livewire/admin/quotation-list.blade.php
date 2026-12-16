@@ -617,8 +617,8 @@
 
                     {{-- Footer Note --}}
                     <div class="text-center small text-muted mt-4 pt-3 border-top">
-                        <p class="text-center mb-0"><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', '2nd Cross Street, Vavuniya') }}</p>
-                        <p class="text-center mb-0"><strong>TEL :</strong> {{ config('shop.phone', '0761919650') }}, <strong>HOTLINE :</strong> {{ config('shop.hotline', '021 222 85 89') }}, <strong>EMAIL :</strong> {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</p>
+                        <p class="text-center mb-0"><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</p>
+                        <p class="text-center mb-0"><strong>TEL :</strong> {{ config('shop.phone', '0761919650') }}, <strong>HOTLINE :</strong> {{ config('shop.hotline', '0242223878') }}, <strong>EMAIL :</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
                         <p class="mb-0 mt-2"><i class="bi bi-info-circle me-1"></i> Thank you for your business!</p>
                     </div>
 

@@ -44,7 +44,7 @@ class ShopStaffQuotationList extends Component
             return;
         }
 
-        $this->js("window.open('/shop-staff/print/quotation/{$id}', '_blank', 'width=350,height=600,scrollbars=yes')");
+        $this->js("if (typeof window.directPrintQuotationThermal === 'function') { window.directPrintQuotationThermal({$id}); }");
     }
 
     /**
@@ -99,6 +99,27 @@ class ShopStaffQuotationList extends Component
         }
 
         return redirect()->route('shop-staff.store-billing', ['convert_quotation' => $id]);
+    }
+
+    /**
+     * Redirect to quotation-billing to edit quotation details
+     */
+    public function editQuotation($id)
+    {
+        $quotation = Quotation::find($id);
+        if (! $quotation) {
+            $this->showToast('error', 'Quotation not found.');
+
+            return;
+        }
+
+        if ($quotation->status === 'converted') {
+            $this->showToast('error', 'Cannot edit a converted quotation.');
+
+            return;
+        }
+
+        return redirect()->route('shop-staff.quotation-billing', ['edit_quotation' => $id]);
     }
 
     /**

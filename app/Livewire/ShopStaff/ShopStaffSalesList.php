@@ -245,7 +245,7 @@ class ShopStaffSalesList extends Component
             'items' => $this->dummyItems,
         ]]);
 
-        $this->js("window.open('".route('shop-staff.print.dummy-sale-thermal')."', '_blank', 'width=350,height=600,scrollbars=yes')");
+        $this->js("if (typeof window.directPrintDummySaleThermal === 'function') { window.directPrintDummySaleThermal(); }");
     }
 
     public function confirmAndPrintDummyA4()
@@ -280,7 +280,7 @@ class ShopStaffSalesList extends Component
             return;
         }
 
-        if ($sale->user_id !== Auth::id()) {
+        if ($sale->user_id !== Auth::id() && $sale->sale_type !== 'pos') {
             $this->showToast('error', 'You can only edit your own sales.');
 
             return;
@@ -302,13 +302,17 @@ class ShopStaffSalesList extends Component
         }
 
         session(['print_sale_id' => $sale->id]);
-
-        $this->js("window.open('/shop-staff/print/sale/{$saleId}', '_blank', 'width=350,height=600,scrollbars=yes')");
+        $invNo = addslashes((string) ($sale->invoice_number ?? $sale->sale_id ?? ''));
+        $this->js("if (typeof window.directPrintSaleThermal === 'function') { window.directPrintSaleThermal({$saleId}, '{$invNo}'); }");
     }
 
     public function render()
     {
-        $baseQuery = Sale::where('user_id', Auth::id())
+        $baseQuery = Sale::where(function ($q) {
+                $q->where('user_id', Auth::id())
+                  ->orWhere('sale_type', 'pos')
+                  ->orWhere('order_source', 'pos');
+            })
             ->when($this->search, function ($q) {
                 $q->where(function ($sq) {
                     $sq->where('invoice_number', 'like', '%'.$this->search.'%')

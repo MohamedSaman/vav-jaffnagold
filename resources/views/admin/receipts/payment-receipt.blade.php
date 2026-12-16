@@ -26,7 +26,8 @@
     <div class="header">
         <div class="company-name">{{ config('shop.name', 'JAFFNA GOLD COVERING') }}</div>
         <div style="font-size: 13px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 2px;">{{ config('shop.branch', 'VAVUNIYA BRANCH') }}</div>
-        <div style="font-size: 12px; margin-top: 4px;"><strong>Hotline:</strong> {{ config('shop.hotline', '021 222 85 89') }} | <strong>Tel:</strong> {{ config('shop.phone', '0761919650') }}</div>
+        <div style="font-size: 12px; margin-top: 2px;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
+        <div style="font-size: 12px; margin-top: 2px;"><strong>Hotline:</strong> {{ config('shop.hotline', '0242223878') }} | <strong>Tel:</strong> {{ config('shop.phone', '0761919650') }} | <strong>Email:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</div>
         <div class="receipt-title">PAYMENT RECEIPT</div>
     </div>
 
@@ -165,7 +166,7 @@
 
     <div class="footer">
         <p>Thank you for your payment!</p>
-        <p><strong>Hotline:</strong> 021 222 85 89</p>
+        <p><strong>Hotline:</strong> {{ config('shop.hotline', '0242223878') }} | <strong>Email:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
         <p>Generated on: {{ now()->format('M d, Y h:i A') }}</p>
     </div>
 </body>

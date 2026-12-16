@@ -391,9 +391,9 @@
                             </td>
                             <td class="text-end pe-3">
                                 <div class="btn-group btn-group-sm">
-                                    <a href="{{ route('shop-staff.print.gold-plating', $order->id) }}" target="_blank" class="btn btn-outline-secondary" title="Print Receipt">
+                                    <button type="button" onclick="window.directPrintGoldPlatingThermal({{ $order->id }})" class="btn btn-outline-secondary" title="Print Receipt">
                                         <i class="bi bi-printer"></i>
-                                    </a>
+                                    </button>
                                     <button wire:click="viewDetails({{ $order->id }})" class="btn btn-outline-info" title="View Details">
                                         <i class="bi bi-eye"></i>
                                     </button>
@@ -1559,9 +1559,9 @@
                 </div>
 
                 <div class="modal-footer bg-light border-top-0 d-flex justify-content-between p-3">
-                    <a href="{{ route('shop-staff.print.gold-plating', $receivingOrder->id) }}" target="_blank" class="btn btn-outline-dark btn-sm">
+                    <button type="button" onclick="window.directPrintGoldPlatingThermal({{ $receivingOrder->id }})" class="btn btn-outline-dark btn-sm">
                         <i class="bi bi-printer me-1"></i> Print Slip
-                    </a>
+                    </button>
                     <button type="button" class="btn btn-dark px-4 fw-semibold" wire:click="closeReceiveModal">
                         Done / Close
                     </button>
@@ -1778,9 +1778,9 @@
                 </div>
                 <div class="modal-footer bg-light border-top-0 d-flex justify-content-between p-3">
                     <div class="d-flex gap-2">
-                        <a href="{{ route('shop-staff.print.gold-plating', $selectedOrder->id) }}" target="_blank" class="btn btn-outline-dark">
+                        <button type="button" onclick="window.directPrintGoldPlatingThermal({{ $selectedOrder->id }})" class="btn btn-outline-dark">
                             <i class="bi bi-printer me-1"></i> Print Receipt
-                        </a>
+                        </button>
                         @if($selectedOrder->order_category === 'customer' && in_array($selectedOrder->status, ['ready', 'partial', 'in_progress', 'received']))
                         <button type="button" wire:click="openSmsModal({{ $selectedOrder->id }})" class="btn {{ $selectedOrder->ready_sms_sent_at ? 'btn-outline-info' : 'btn-info text-dark fw-semibold' }}">
                             <i class="bi {{ $selectedOrder->ready_sms_sent_at ? 'bi-chat-check-fill' : 'bi-chat-text-fill' }} me-1"></i>
@@ -1859,7 +1859,7 @@
                     </div>
 
                     <div class="p-2.5 bg-light rounded-2 border small text-muted">
-                        <i class="bi bi-shop me-1 text-primary"></i> <strong>Shop Contacts included:</strong> {{ config('shop.name', 'Jaffna Gold') }} ({{ config('shop.branch', 'Vavuniya Branch') }}), {{ config('shop.address', '2nd Cross Street, Vavuniya') }}. Tel: {{ config('shop.phone', '0761919650') }} / {{ config('shop.hotline', '0212228589') }}
+                        <i class="bi bi-shop me-1 text-primary"></i> <strong>Shop Contacts included:</strong> {{ config('shop.name', 'Jaffna Gold') }} ({{ config('shop.branch', 'Vavuniya Branch') }}), {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}. Tel: {{ config('shop.phone', '0761919650') }} / {{ config('shop.hotline', '0242223878') }}
                     </div>
                 </div>
 

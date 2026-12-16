@@ -543,8 +543,7 @@
                         'shop-staff.expenses',
                         'shop-staff.purchasing-expenses*',
                         'shop-staff.daily-savings*',
-                        'shop-staff.deposits*',
-                        'shop-staff.salary'
+                        'shop-staff.deposits*'
                     );
 
                     $isServicesActive = request()->routeIs(
@@ -555,6 +554,12 @@
                     $isOperationsActive = request()->routeIs(
                         'shop-staff.products',
                         'shop-staff.delivery-packing'
+                    );
+
+                    $isHrActive = request()->routeIs(
+                        'shop-staff.hr-employees*',
+                        'shop-staff.hr-attendance*',
+                        'shop-staff.hr-salary*'
                     );
 
                     $staffType = auth()->user()->staff_type ?? 'shop_staff';
@@ -631,11 +636,6 @@
                                     <i class="bi bi-piggy-bank text-warning"></i> <span>Daily Savings &amp; Deposits</span>
                                 </a>
                             </li>
-                            <li class="nav-item">
-                                <a class="nav-link {{ request()->routeIs('shop-staff.salary') ? 'active' : '' }}" href="{{ route('shop-staff.salary') }}">
-                                    <i class="bi bi-people"></i> <span>Shop Staff Salary</span>
-                                </a>
-                            </li>
                         </ul>
                     </div>
                 </li>
@@ -695,6 +695,38 @@
                         </ul>
                     </div>
                 </li>
+
+                {{-- ===== 5. HR MANAGEMENT GROUP ===== --}}
+                <li class="sidebar-heading">HR &amp; BIOMETRIC</li>
+                <li class="nav-item">
+                    <a class="nav-link dropdown-toggle {{ $isHrActive ? 'parent-active' : '' }}" 
+                       href="#staffHrSubmenu" 
+                       data-bs-toggle="collapse" 
+                       role="button" 
+                       aria-expanded="{{ $isHrActive ? 'true' : 'false' }}" 
+                       aria-controls="staffHrSubmenu">
+                        <i class="bi bi-people text-info"></i> <span>HR Management</span>
+                    </a>
+                    <div class="collapse {{ $isHrActive ? 'show' : '' }}" id="staffHrSubmenu">
+                        <ul class="nav flex-column sidebar-submenu">
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('shop-staff.hr-employees') ? 'active' : '' }}" href="{{ route('shop-staff.hr-employees') }}">
+                                    <i class="bi bi-person-badge"></i> <span>Employees</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('shop-staff.hr-attendance') ? 'active' : '' }}" href="{{ route('shop-staff.hr-attendance') }}">
+                                    <i class="bi bi-fingerprint"></i> <span>Attendance</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('shop-staff.hr-salary') ? 'active' : '' }}" href="{{ route('shop-staff.hr-salary') }}">
+                                    <i class="bi bi-cash-stack"></i> <span>Salary</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
             </ul>
         </div>
 
@@ -710,8 +742,18 @@
                 <h5 class="m-0 fw-bold" style="letter-spacing: -0.02em; color:var(--primary);">Shop Staff Portal</h5>
             </div>
 
-            <!-- Real-time Clock -->
-            <div class="d-none d-lg-flex align-items-center gap-4 me-3">
+            <!-- Real-time Clock & Silent Bill Printer Setup -->
+            <div class="d-none d-lg-flex align-items-center gap-3 me-3">
+                <button type="button"
+                        data-qz-bill-printer-btn
+                        onclick="window.openQzBillPrinterSetup && window.openQzBillPrinterSetup()"
+                        class="btn btn-light rounded-pill px-3 py-1.5 fw-bold shadow-sm d-flex align-items-center gap-2 border"
+                        style="font-size: 0.8rem;"
+                        title="Configure silent QZ Tray thermal bill printer">
+                    <span data-qz-bill-printer-dot style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#94a3b8;"></span>
+                    <i class="bi bi-printer-fill text-primary"></i>
+                    <span data-qz-bill-printer-label>Bill Printer</span>
+                </button>
                 <button class="btn btn-jg-red rounded-pill px-4 fw-bold shadow-sm d-flex align-items-center gap-2" 
                         onclick="Livewire.dispatch('openDailyEntryBook')">
                     <i class="bi bi-door-closed fs-5"></i>
@@ -802,6 +844,9 @@
             }
         });
     </script>
+    @auth
+        @include('partials.qz-direct-bill-printer')
+    @endauth
     @stack('scripts')
 </body>
 </html>

@@ -637,9 +637,9 @@
                     <p class="brand-subtitle">{{ config('shop.tagline', 'Handcrafted 22K Gold & 925 Sterling Silver Jewelry') }}</p>
                     <div class="brand-contacts">
                         <span><strong style="color:#FFFFFF;">Branch:</strong> {{ config('shop.branch', 'Vavuniya Branch') }}</span><br>
-                        <span><strong style="color:#FFFFFF;">Address:</strong> {{ config('shop.address', '2nd Cross Street, Vavuniya') }}</span><br>
-                        <span><strong style="color:#FFFFFF;">Hotline:</strong> {{ config('shop.phone', '076 191 9650') }} / {{ config('shop.hotline', '021 222 8589') }}</span>
-                        <span><strong style="color:#FFFFFF;">Email:</strong> {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</span>
+                        <span><strong style="color:#FFFFFF;">Address:</strong> {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</span><br>
+                        <span><strong style="color:#FFFFFF;">Hotline:</strong> {{ config('shop.phone', '076 191 9650') }} / {{ config('shop.hotline', '0242223878') }}</span>
+                        <span><strong style="color:#FFFFFF;">Email:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</span>
                     </div>
                 </div>
 
