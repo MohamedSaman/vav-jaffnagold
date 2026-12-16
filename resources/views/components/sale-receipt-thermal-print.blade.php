@@ -251,7 +251,7 @@
 
         {{-- Receipt Barcode (Vector SVG Code 128) --}}
         <div style="display: flex; justify-content: center; margin: 8px 0;">
-            <svg id="barcode" class="barcode-element" style="max-width: 100%;"></svg>
+            <svg id="barcode" class="barcode-element" data-barcode-value="{{ $sale->invoice_number ?? $sale->sale_id }}" style="max-width: 100%;"></svg>
         </div>
 
         <!-- Footer -->

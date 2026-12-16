@@ -771,7 +771,7 @@
                 <button class="px-6 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:bg-slate-50 transition-colors"
                     wire:click="createNewQuotation">Close &amp; New</button>
                 <button class="px-8 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-slate-300 flex items-center gap-2 transition-colors"
-                    onclick="window.open('/shop-staff/print/quotation/{{ $createdQuotation->id }}', '_blank', 'width=350,height=600')">
+                    onclick="window.directPrintQuotationThermal({{ $createdQuotation->id }})">
                     <span class="material-symbols-outlined text-base">print</span> Print Quotation
                 </button>
                 <button class="px-8 py-2.5 bg-[#161b97] hover:bg-yellow-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-yellow-500/20 transition-colors"

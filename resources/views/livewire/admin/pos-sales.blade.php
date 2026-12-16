@@ -470,7 +470,7 @@ use App\Models\Sale;
                         <button type="button" class="btn btn-success" wire:click="downloadInvoice({{ $selectedSale->id }})">
                             <i class="bi bi-download me-1"></i> Download
                         </button>
-                        <button type="button" class="btn btn-outline-primary" onclick="printInvoice()">
+                        <button type="button" class="btn btn-outline-primary" onclick="window.directPrintSaleThermal({{ $selectedSale->id }}, '{{ $selectedSale->invoice_number }}')">
                             <i class="bi bi-printer me-1"></i> Print
                         </button>
                     </div>

@@ -245,7 +245,7 @@ class ShopStaffSalesList extends Component
             'items' => $this->dummyItems,
         ]]);
 
-        $this->js("window.open('".route('shop-staff.print.dummy-sale-thermal')."', '_blank', 'width=350,height=600,scrollbars=yes')");
+        $this->js("if (typeof window.directPrintDummySaleThermal === 'function') { window.directPrintDummySaleThermal(); }");
     }
 
     public function confirmAndPrintDummyA4()
@@ -302,8 +302,8 @@ class ShopStaffSalesList extends Component
         }
 
         session(['print_sale_id' => $sale->id]);
-
-        $this->js("window.open('/shop-staff/print/sale/{$saleId}', '_blank', 'width=350,height=600,scrollbars=yes')");
+        $invNo = addslashes((string) ($sale->invoice_number ?? $sale->sale_id ?? ''));
+        $this->js("if (typeof window.directPrintSaleThermal === 'function') { window.directPrintSaleThermal({$saleId}, '{$invNo}'); }");
     }
 
     public function render()

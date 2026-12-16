@@ -2138,6 +2138,9 @@
                 });
         });
     </script>
+    @auth
+        @include('partials.qz-direct-bill-printer')
+    @endauth
     @stack('scripts')
 </body>
 

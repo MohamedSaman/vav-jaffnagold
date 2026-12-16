@@ -2024,9 +2024,8 @@ class StoreBilling extends Component
 
             $this->showToast('success', "Service order {$orderCode} saved successfully!");
 
-            // Open print receipt
-            $printUrl = route('shop-staff.print.gold-plating', $orderId);
-            $this->js("window.open('{$printUrl}', '_blank', 'width=800,height=600');");
+            // Direct silent print thermal receipt via QZ Tray
+            $this->js("if (typeof window.directPrintGoldPlatingThermal === 'function') { window.directPrintGoldPlatingThermal({$orderId}); }");
         } catch (\Exception $e) {
             $this->showToast('error', 'Failed to save service order: '.$e->getMessage());
         }
@@ -3777,7 +3776,7 @@ class StoreBilling extends Component
 
             $this->lastSaleId = $sale->id;
             $this->createdSale = Sale::with(['customer', 'items', 'payments'])->find($sale->id);
-            $this->showSaleModal = true;
+            $this->showSaleModal = false;
 
             $isEditMode = (bool) $this->editingSaleId;
             $actionType = $isEditMode ? 'updated' : 'created';
@@ -3825,20 +3824,15 @@ class StoreBilling extends Component
                 return;
             }
 
-            // Auto-print if flag is set
-            if ($this->autoPrintAfterSale && $this->createdSale) {
-                // Reset the flag
+            // Always direct-print bill silently on sale completion without opening any popup or printer dialog
+            if ($this->createdSale) {
                 $this->autoPrintAfterSale = false;
-
-                // Trigger the same print function as the manual print button
+                $directSaleId = (int) $this->createdSale->id;
+                $directInvNo = addslashes((string) ($this->createdSale->invoice_number ?? $this->createdSale->sale_id ?? ''));
                 $this->js("
-                    setTimeout(() => {
-                        if (typeof printInvoice === 'function') {
-                            printInvoice();
-                        } else {
-                            console.error('printInvoice function not found');
-                        }
-                    }, 800);
+                    if (typeof window.directPrintSaleThermal === 'function') {
+                        window.directPrintSaleThermal({$directSaleId}, '{$directInvNo}');
+                    }
                 ");
             }
         } catch (\Exception $e) {
@@ -3953,12 +3947,11 @@ class StoreBilling extends Component
         // Store sale ID in session for print route
         session(['print_sale_id' => $sale->id]);
 
-        // Open print page in new window
+        // Direct silent thermal bill print via QZ Tray (no window/dialog)
+        $directInvNo = addslashes((string) ($sale->invoice_number ?? $sale->sale_id ?? ''));
         $this->js("
-            const printUrl = '".route('admin.print.sale', $sale->id)."';
-            const printWindow = window.open(printUrl, '_blank', 'width=800,height=600');
-            if (printWindow) {
-                printWindow.focus();
+            if (typeof window.directPrintSaleThermal === 'function') {
+                window.directPrintSaleThermal({$sale->id}, '{$directInvNo}');
             }
         ");
     }

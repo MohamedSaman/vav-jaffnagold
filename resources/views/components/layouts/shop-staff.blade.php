@@ -742,8 +742,18 @@
                 <h5 class="m-0 fw-bold" style="letter-spacing: -0.02em; color:var(--primary);">Shop Staff Portal</h5>
             </div>
 
-            <!-- Real-time Clock -->
-            <div class="d-none d-lg-flex align-items-center gap-4 me-3">
+            <!-- Real-time Clock & Silent Bill Printer Setup -->
+            <div class="d-none d-lg-flex align-items-center gap-3 me-3">
+                <button type="button"
+                        data-qz-bill-printer-btn
+                        onclick="window.openQzBillPrinterSetup && window.openQzBillPrinterSetup()"
+                        class="btn btn-light rounded-pill px-3 py-1.5 fw-bold shadow-sm d-flex align-items-center gap-2 border"
+                        style="font-size: 0.8rem;"
+                        title="Configure silent QZ Tray thermal bill printer">
+                    <span data-qz-bill-printer-dot style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#94a3b8;"></span>
+                    <i class="bi bi-printer-fill text-primary"></i>
+                    <span data-qz-bill-printer-label>Bill Printer</span>
+                </button>
                 <button class="btn btn-jg-red rounded-pill px-4 fw-bold shadow-sm d-flex align-items-center gap-2" 
                         onclick="Livewire.dispatch('openDailyEntryBook')">
                     <i class="bi bi-door-closed fs-5"></i>
@@ -834,6 +844,9 @@
             }
         });
     </script>
+    @auth
+        @include('partials.qz-direct-bill-printer')
+    @endauth
     @stack('scripts')
 </body>
 </html>

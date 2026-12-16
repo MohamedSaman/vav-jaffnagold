@@ -156,6 +156,28 @@
                     </div>
                 </div>
 
+                <div wire:ignore class="flex items-center">
+                    <button
+                        type="button"
+                        data-qz-bill-printer-btn
+                        onclick="window.openQzBillPrinterSetup && window.openQzBillPrinterSetup()"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-all text-xs font-black shadow-sm tracking-tight cursor-pointer"
+                        title="Select silent QZ Tray thermal bill printer">
+                        <span data-qz-bill-printer-dot style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#94a3b8;"></span>
+                        <span class="material-symbols-outlined text-base text-[#161b97]">print</span>
+                        <span data-qz-bill-printer-label>Bill Printer</span>
+                    </button>
+                </div>
+                @if($lastSaleId)
+                <button
+                    type="button"
+                    onclick="window.directPrintSaleThermal({{ $lastSaleId }})"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white border border-slate-900 transition-all text-xs font-black shadow-sm tracking-tight"
+                    title="Directly reprint last completed bill without any dialog">
+                    <span class="material-symbols-outlined text-base">receipt_long</span>
+                    REPRINT LAST
+                </button>
+                @endif
                 <div class="bg-slate-100 px-3 py-1 rounded border border-slate-200">
                     <span class="font-mono text-base font-bold text-[#161b97] tracking-widest"
                         id="posClock">00:00:00</span>
@@ -1011,7 +1033,9 @@
                                     class="absolute left-3 text-[10px] font-black text-slate-400 pointer-events-none">Rs.</span>
                                 <input type="number"
                                     class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xl font-black text-slate-800 outline-none focus:border-[#161b97] transition-colors"
-                                    wire:model.live="amountReceived" x-init="$nextTick(() => $el.focus())">
+                                    wire:model.live="amountReceived"
+                                    wire:keydown.enter.prevent="completeSaleWithPaymentAndPrint"
+                                    x-init="$nextTick(() => $el.focus())">
                             </div>
                         </div>
                         <div
@@ -1550,105 +1574,21 @@
             });
         });
 
-        // Print Invoice Function - Optimized for 80mm Thermal Printer
-        function printInvoice() {
-            console.log('=== Print Invoice Function Called ===');
-
+        // Direct Silent Print Invoice Function - QZ Tray 80mm Thermal Printer (No Popup Window / No Printer Dialog)
+        function printInvoice(saleId) {
+            if (saleId && typeof window.directPrintSaleThermal === 'function') {
+                window.directPrintSaleThermal(saleId);
+                return;
+            }
             const printEl = document.getElementById('printableInvoice');
-            if (!printEl) {
-                console.error('ERROR: Printable invoice element not found');
-                setTimeout(function() {
-                    const retryEl = document.getElementById('printableInvoice');
-                    if (retryEl) {
-                        printInvoice();
-                    } else {
-                        alert('Invoice not ready for printing.');
-                    }
-                }, 1000);
+            if (printEl && typeof window.directPrintDomElement === 'function') {
+                window.directPrintDomElement(printEl);
                 return;
             }
-
-            // Get the receipt container
-            const receiptContainer = printEl.querySelector('.receipt-container');
-            if (!receiptContainer) {
-                console.error('ERROR: Receipt container not found');
-                alert('Invoice content not ready. Please try again.');
-                return;
+            const latestId = @json($lastSaleId ?? null);
+            if (latestId && typeof window.directPrintSaleThermal === 'function') {
+                window.directPrintSaleThermal(latestId);
             }
-
-            // Clone the content
-            let content = receiptContainer.cloneNode(true);
-            let htmlContent = content.outerHTML;
-
-            // Open a new window with minimal size for thermal receipt
-            const printWindow = window.open('', '_blank', 'width=350,height=600');
-
-            if (!printWindow) {
-                alert('Popup blocked. Please allow pop-ups for this site.');
-                return;
-            }
-
-            // Complete HTML document with styles optimized for 80mm thermal printer
-            const fullHtml = `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <meta charset="utf-8">
-                <title>Receipt - Jaffna Gold</title>
-                <style>
-                    @page { 
-                        size: 80mm auto; 
-                        margin: 0mm; 
-                    }
-                    * {
-                        box-sizing: border-box;
-                        -webkit-print-color-adjust: exact;
-                        print-color-adjust: exact;
-                    }
-                    html {
-                        margin: 0;
-                        padding: 0;
-                    }
-                    body {
-                        margin: 0;
-                        padding: 0;
-                        width: 80mm;
-                        background: #fff;
-                        font-family: Arial, sans-serif; 
-                        font-size: 11px;
-                        color: #000;
-                        font-weight: bold;
-                    }
-                    .receipt-container {
-                        width: 80mm;
-                        margin: 0;
-                        padding: 3mm;
-                        box-sizing: border-box;
-                    }
-                    @media print {
-                        html, body { margin: 0; padding: 0; width: 80mm; }
-                        .no-print { display: none; }
-                    }
-                </style>
-            </head>
-            <body>
-                ${htmlContent}
-                <script>
-                    window.onload = function() {
-                        setTimeout(function() {
-                            window.print();
-                            window.onafterprint = function() { window.close(); };
-                        }, 500);
-                    };
-                <\/script>
-            </body>
-            </html>
-        `;
-
-            printWindow.document.open();
-            printWindow.document.write(fullHtml);
-            printWindow.document.close();
-            printWindow.focus();
         }
 
         // Make printInvoice available globally

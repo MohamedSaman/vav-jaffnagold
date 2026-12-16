@@ -44,7 +44,7 @@ class ShopStaffQuotationList extends Component
             return;
         }
 
-        $this->js("window.open('/shop-staff/print/quotation/{$id}', '_blank', 'width=350,height=600,scrollbars=yes')");
+        $this->js("if (typeof window.directPrintQuotationThermal === 'function') { window.directPrintQuotationThermal({$id}); }");
     }
 
     /**

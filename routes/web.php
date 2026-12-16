@@ -250,6 +250,18 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     // API route for products (client-side caching)
     Route::get('/api/products/all', [ProductApiController::class, 'getAllProducts'])->name('api.products.all');
 
+    // QZ Tray Direct Silent Bill Printing & Shared Thermal Receipt Endpoints
+    Route::get('/qz/certificate', [\App\Http\Controllers\QzTrayController::class, 'certificate'])->name('qz.certificate');
+    Route::get('/qz/certificate/download', [\App\Http\Controllers\QzTrayController::class, 'downloadCertificate'])->name('qz.certificate.download');
+    Route::match(['get', 'post'], '/qz/sign', [\App\Http\Controllers\QzTrayController::class, 'sign'])->name('qz.sign');
+    Route::get('/qz/printer-setting', [\App\Http\Controllers\QzTrayController::class, 'getPrinterSetting'])->name('qz.printer.get');
+    Route::post('/qz/printer-setting', [\App\Http\Controllers\QzTrayController::class, 'savePrinterSetting'])->name('qz.printer.save');
+
+    Route::get('/bill-print/sale/{id}', [PrintController::class, 'printSaleThermal'])->name('bill-print.sale');
+    Route::get('/bill-print/quotation/{id}', [PrintController::class, 'printQuotationThermal'])->name('bill-print.quotation');
+    Route::get('/bill-print/gold-plating/{id}', [PrintController::class, 'printGoldPlatingThermal'])->name('bill-print.gold-plating');
+    Route::get('/bill-print/dummy-sale', [PrintController::class, 'printDummySaleThermal'])->name('bill-print.dummy-sale');
+
     // !! Admin routes
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', AdminDashboard::class)->name('dashboard');
