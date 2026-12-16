@@ -287,8 +287,8 @@
                             <div class="text-center mb-4">
                                 <h3 class="mb-0 fw-bold">{{ config('shop.name', 'JAFFNA GOLD') }}</h3>
                                 <div class="badge bg-warning text-dark px-3 py-1 my-1 fw-bold fs-6">{{ config('shop.branch', 'Vavuniya Branch') }}</div>
-                                <p class="mb-0 text-muted small">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</p>
-                                <p class="mb-0 text-muted small">TEL: {{ config('shop.phone', '0761919650') }} | HOTLINE: {{ config('shop.hotline', '021 222 85 89') }} | EMAIL: {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</p>
+                                <p class="mb-0 text-muted small">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</p>
+                                <p class="mb-0 text-muted small">TEL: {{ config('shop.phone', '0761919650') }} | HOTLINE: {{ config('shop.hotline', '0242223878') }} | EMAIL: {{ config('shop.email', 'info@jaffnagold.com') }}</p>
                                 <h4 class="mt-3 border-bottom border-2 pb-2">PAYMENT RECEIPT</h4>
                             </div>
 

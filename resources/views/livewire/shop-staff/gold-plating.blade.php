@@ -1859,7 +1859,7 @@
                     </div>
 
                     <div class="p-2.5 bg-light rounded-2 border small text-muted">
-                        <i class="bi bi-shop me-1 text-primary"></i> <strong>Shop Contacts included:</strong> {{ config('shop.name', 'Jaffna Gold') }} ({{ config('shop.branch', 'Vavuniya Branch') }}), {{ config('shop.address', '2nd Cross Street, Vavuniya') }}. Tel: {{ config('shop.phone', '0761919650') }} / {{ config('shop.hotline', '0212228589') }}
+                        <i class="bi bi-shop me-1 text-primary"></i> <strong>Shop Contacts included:</strong> {{ config('shop.name', 'Jaffna Gold') }} ({{ config('shop.branch', 'Vavuniya Branch') }}), {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}. Tel: {{ config('shop.phone', '0761919650') }} / {{ config('shop.hotline', '0242223878') }}
                     </div>
                 </div>
 

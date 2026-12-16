@@ -78,8 +78,8 @@
     <div class="header">
         <h1 style="margin: 0 0 4px; font-size: 24px; text-transform: uppercase; color: #111;">{{ config('shop.name', 'JAFFNA GOLD') }}</h1>
         <div style="font-size: 13px; font-weight: bold; color: #b45309; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px;">{{ config('shop.branch', 'Vavuniya Branch') }}</div>
-        <div style="font-size: 12px; font-weight: normal; color: #555;">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</div>
-        <div style="font-size: 12px; font-weight: normal; color: #555;">TEL: {{ config('shop.phone', '0761919650') }} | HOTLINE: {{ config('shop.hotline', '021 222 85 89') }}</div>
+        <div style="font-size: 12px; font-weight: normal; color: #555;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
+        <div style="font-size: 12px; font-weight: normal; color: #555;">TEL: {{ config('shop.phone', '0761919650') }} | HOTLINE: {{ config('shop.hotline', '0242223878') }} | EMAIL: {{ config('shop.email', 'info@jaffnagold.com') }}</div>
         <h2 style="margin-top: 15px; border-bottom: 2px solid #ddd; padding-bottom: 5px;">INVOICE</h2>
     </div>
 

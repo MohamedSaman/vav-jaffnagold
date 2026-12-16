@@ -153,8 +153,8 @@
     <div class="header">
         <h2 style="font-size: 20px; font-weight: bold; margin: 0 0 4px 0;">{{ config('shop.name', 'JAFFNA GOLD COVERING') }}</h2>
         <div style="font-size: 13px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px;">{{ config('shop.branch', 'VAVUNIYA BRANCH') }}</div>
-        <p><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', '2nd Cross Street, Vavuniya') }}</p>
-        <p><strong>TEL:</strong> {{ config('shop.phone', '0761919650') }} | <strong>HOTLINE:</strong> {{ config('shop.hotline', '021 222 85 89') }} | <strong>EMAIL:</strong> {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</p>
+        <p><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</p>
+        <p><strong>TEL:</strong> {{ config('shop.phone', '0761919650') }} | <strong>HOTLINE:</strong> {{ config('shop.hotline', '0242223878') }} | <strong>EMAIL:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
         <h1 style="margin-top: 10px;">CLOSE REGISTER SUMMARY</h1>
     </div>
 

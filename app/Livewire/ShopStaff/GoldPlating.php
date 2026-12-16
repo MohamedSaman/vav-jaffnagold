@@ -1195,9 +1195,9 @@ class GoldPlating extends Component
             $name = trim($this->smsOrder->customer_name ?: 'Valued Customer');
             $code = $this->smsOrder->order_code;
             $branchName = config('shop.branch', 'Vavuniya Branch');
-            $shopAddress = config('shop.address', '2nd Cross Street, Vavuniya');
+            $shopAddress = config('shop.address', 'No.51, Tharmalingam Road, Vavuniya');
             $shopPhone = config('shop.phone', '0761919650');
-            $shopHotline = config('shop.hotline', '021 222 85 89');
+            $shopHotline = config('shop.hotline', '0242223878');
             $this->smsMessageText = "URGENT REMINDER: Dear {$name}, your jewelry service order #{$code} is READY for delivery. Please collect your item(s) within 7 days. Jaffna Gold ({$branchName}), {$shopAddress}. Tel: {$shopPhone} / {$shopHotline}.";
         } else {
             $this->smsMessageText = SmsService::formatGoldPlatingReadyMessage($this->smsOrder);

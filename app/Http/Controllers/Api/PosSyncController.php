@@ -62,8 +62,10 @@ class PosSyncController extends ApiController
             'currency' => 'LKR',
             'currency_symbol' => 'Rs.',
             'tax_percentage' => 0.0,
-            'address' => 'Hospital Road, Jaffna, Sri Lanka',
-            'phone' => '+94 21 222 0000',
+            'address' => config('shop.address', 'No.51, Tharmalingam Road, Vavuniya'),
+            'phone' => config('shop.phone', '0761919650'),
+            'hotline' => config('shop.hotline', '0242223878'),
+            'email' => config('shop.email', 'info@jaffnagold.com'),
             'receipt_footer' => 'Thank you for shopping with Jaffna Gold!'
         ]);
     }

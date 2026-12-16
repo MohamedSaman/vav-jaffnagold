@@ -86,7 +86,9 @@ class VavJaffnaGoldComprehensiveQaTest extends TestCase
     {
         $this->assertEquals('Vavuniya Branch', config('shop.branch'));
         $this->assertEquals('VAV', config('shop.branch_code'));
-        $this->assertEquals('2nd Cross Street, Vavuniya', config('shop.address'));
+        $this->assertEquals('No.51, Tharmalingam Road, Vavuniya', config('shop.address'));
+        $this->assertEquals('0242223878', config('shop.hotline'));
+        $this->assertEquals('info@jaffnagold.com', config('shop.email'));
 
         $this->actingAs($this->adminUser)
             ->get(route('admin.dashboard'))

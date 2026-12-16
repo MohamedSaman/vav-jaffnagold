@@ -548,8 +548,8 @@
                             </div>
                         </div>
                         <div class="border-top pt-3">
-                            <p class="text-center mb-0"><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', '2nd Cross Street, Vavuniya') }}</p>
-                            <p class="text-center mb-0"><strong>TEL :</strong> {{ config('shop.phone', '0761919650') }}, <strong>HOTLINE :</strong> {{ config('shop.hotline', '021 222 85 89') }}, <strong>EMAIL :</strong> {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</p>
+                            <p class="text-center mb-0"><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</p>
+                            <p class="text-center mb-0"><strong>TEL :</strong> {{ config('shop.phone', '0761919650') }}, <strong>HOTLINE :</strong> {{ config('shop.hotline', '0242223878') }}, <strong>EMAIL :</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
                         </div>
                     </div>
                     @endif

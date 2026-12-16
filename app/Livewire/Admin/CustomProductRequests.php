@@ -134,7 +134,7 @@ class CustomProductRequests extends Component
         $phone = $inquiry->customer_phone;
         $price = $inquiry->quoted_price ? number_format($inquiry->quoted_price, 0) : number_format($inquiry->estimated_price, 0);
         $branchName = config('shop.branch', 'Vavuniya Branch');
-        $hotline = config('shop.hotline', '021 222 85 89');
+        $hotline = config('shop.hotline', '0242223878');
         $message = "Vanakkam {$inquiry->customer_name}, Update regarding your Jaffna Gold ({$branchName}) custom request ({$inquiry->inquiry_number}) for {$inquiry->product_name} ({$inquiry->selected_pown} Pown). Quoted Price: LKR {$price}. Status: ".ucfirst(str_replace('_', ' ', $inquiry->status)).". Hotline: {$hotline}";
 
         $isLow = SmsService::isBalanceLow();
@@ -224,7 +224,7 @@ JS);
 
         $price = $inquiry->quoted_price ? number_format($inquiry->quoted_price, 0) : number_format($inquiry->estimated_price, 0);
         $branchName = config('shop.branch', 'Vavuniya Branch');
-        $hotline = config('shop.hotline', '021 222 85 89');
+        $hotline = config('shop.hotline', '0242223878');
         $message = "Vanakkam {$inquiry->customer_name}, Update regarding your Jaffna Gold ({$branchName}) custom request ({$inquiry->inquiry_number}) for {$inquiry->product_name} ({$inquiry->selected_pown} Pown). Quoted Price: LKR {$price}. Status: ".ucfirst(str_replace('_', ' ', $inquiry->status)).". Hotline: {$hotline}";
 
         $result = SmsService::sendSms($phone, $message, true);

@@ -291,8 +291,8 @@ use App\Models\Sale;
                                     <h2 class="mb-0">{{ config('shop.name', 'JAFFNA GOLD COVERING') }}</h2>
                                     <div style="font-size:13px; font-weight:bold; letter-spacing:1px; text-transform:uppercase; margin-top:2px;">{{ config('shop.branch', 'VAVUNIYA BRANCH') }}</div>
                                     <p class="mb-0 text-muted" style="color:#666; font-size:12px;">{{ config('shop.tagline', 'Handcrafted 22K Gold & 925 Sterling Silver Jewelry') }}</p>
-                                    <p style="margin:2px 0 0; text-align:center;"><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', '2nd Cross Street, Vavuniya') }}</p>
-                                    <p style="margin:0; text-align:center;"><strong>TEL:</strong> {{ config('shop.phone', '0761919650') }}, <strong>HOTLINE:</strong> {{ config('shop.hotline', '021 222 85 89') }}, <strong>EMAIL:</strong> {{ config('shop.email', 'JaffnaGoldlanka@gmail.com') }}</p>
+                                    <p style="margin:2px 0 0; text-align:center;"><strong>BRANCH :</strong> {{ strtoupper(config('shop.branch', 'VAVUNIYA BRANCH')) }} | <strong>ADDRESS :</strong> {{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</p>
+                                    <p style="margin:0; text-align:center;"><strong>TEL:</strong> {{ config('shop.phone', '0761919650') }}, <strong>HOTLINE:</strong> {{ config('shop.hotline', '0242223878') }}, <strong>EMAIL:</strong> {{ config('shop.email', 'info@jaffnagold.com') }}</p>
                                 </div>
                             </div>
                         </div>

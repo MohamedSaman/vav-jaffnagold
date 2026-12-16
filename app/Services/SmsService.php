@@ -459,9 +459,9 @@ class SmsService
         }
 
         $branchName = config('shop.branch', 'Vavuniya Branch');
-        $shopAddress = config('shop.address', '2nd Cross Street, Vavuniya');
+        $shopAddress = config('shop.address', 'No.51, Tharmalingam Road, Vavuniya');
         $shopPhone = config('shop.phone', '0761919650');
-        $shopHotline = config('shop.hotline', '021 222 85 89');
+        $shopHotline = config('shop.hotline', '0242223878');
 
         return "Dear {$name}, your jewelry service order #{$code} is READY for collection!{$balanceText} Please collect your item(s) within 7 days. Jaffna Gold ({$branchName}), {$shopAddress}. Tel: {$shopPhone} / {$shopHotline}.";
     }

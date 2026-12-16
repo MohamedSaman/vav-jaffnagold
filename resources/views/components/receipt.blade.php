@@ -2,8 +2,8 @@
 <div class="receipt-container text-center">
     <h3 style="margin: 0; font-weight: bold; text-transform: uppercase;">{{ config('shop.name', 'JAFFNA GOLD') }}</h3>
     <div style="font-size: 13px; font-weight: bold; color: #b45309; text-transform: uppercase;">{{ config('shop.branch', 'Vavuniya Branch') }}</div>
-    <div style="font-size: 11px; color: #555;">{{ config('shop.address', '2nd Cross Street, Vavuniya') }}</div>
-    <div style="font-size: 11px; color: #555;">Tel: {{ config('shop.phone', '0761919650') }} | Hotline: {{ config('shop.hotline', '021 222 85 89') }}</div>
+    <div style="font-size: 11px; color: #555;">{{ config('shop.address', 'No.51, Tharmalingam Road, Vavuniya') }}</div>
+    <div style="font-size: 11px; color: #555;">Tel: {{ config('shop.phone', '0761919650') }} | Hotline: {{ config('shop.hotline', '0242223878') }} | Email: {{ config('shop.email', 'info@jaffnagold.com') }}</div>
     <hr style="margin: 8px 0;">
     <div style="text-align: left;">
         <h4>Invoice #{{ $receipt->invoice_number }}</h4>
